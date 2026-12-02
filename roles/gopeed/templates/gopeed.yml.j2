@@ -1,0 +1,22 @@
+name: gopeed
+
+services:
+  gopeed:
+    image: {{ gopeed_image }}
+    restart: unless-stopped
+    environment:
+      TZ: "{{ timezone }}"
+      PUID: "1000"
+      PGID: "1000"
+      UMASK: "022"
+    networks:
+      - backend
+    volumes:
+      - ./config.json:/app/config.json:ro,Z
+      - {{ storage_root }}/gopeed/storage:/app/storage:Z
+      - {{ storage_root }}/gopeed/downloads:/app/Downloads:Z
+
+networks:
+  backend:
+    name: homelab_backend
+    external: true

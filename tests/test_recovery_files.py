@@ -119,7 +119,9 @@ class RecoveryFiles(unittest.TestCase):
         host = yaml.safe_load((ROOT / "inventory/host_vars/ereshkigal.netbird.cloud/vars.yml").read_text())
         definitions = {identifier: definition for service in registry.values() for identifier, definition in service["sources"].items()}
         expected = {item["id"] for job in host["backup_jobs"].values() for item in job["sources"] + job.get("extra_sources", [])}
-        self.assertEqual(set(definitions), expected | {"aria2-session"})
+        retired_sources = set(registry["aria2"]["sources"])
+        self.assertTrue(retired_sources.isdisjoint(expected))
+        self.assertEqual(set(definitions), expected | retired_sources)
         for source in host["backup_jobs"]["database"]["sources"]:
             definition = definitions[source["id"]]
             self.assertEqual(definition["kind"], source["kind"])

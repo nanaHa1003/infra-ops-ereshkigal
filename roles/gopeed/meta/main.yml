@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: nanaha1003
+  description: Deploy Gopeed with an optional host HTTP port.
+  license: MIT
+  min_ansible_version: "2.22"
+dependencies: []

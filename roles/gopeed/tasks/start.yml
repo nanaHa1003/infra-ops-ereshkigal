@@ -1,0 +1,30 @@
+---
+- name: Start or update Gopeed
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/gopeed"
+    state: present
+    pull: "{{ 'always' if pull_images | default(false) | bool else 'missing' }}"
+    recreate: "{{ 'always' if gopeed_config.changed or gopeed_force_restart | bool else 'auto' }}"
+  tags: [molecule-notest]
+
+- name: Inspect Authentik-managed Gopeed Outpost
+  community.docker.docker_container_info:
+    name: ak-outpost-gopeed-outpost
+  register: gopeed_outpost
+  no_log: true
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Report Gopeed Outpost configuration drift
+  ansible.builtin.debug:
+    msg: >-
+      Gopeed Outpost should be running on gopeed_auth with no published host ports.
+      Check docker_network and docker_map_ports in Authentik.
+      If the current container still publishes ports, recreate it through Authentik.
+  when:
+    - not ansible_check_mode
+    - >-
+      not gopeed_outpost.exists or not gopeed_outpost.container.State.Running
+      or 'gopeed_auth' not in gopeed_outpost.container.NetworkSettings.Networks
+      or (gopeed_outpost.container.HostConfig.PortBindings | default({}, true) | length > 0)
+  tags: [molecule-notest]

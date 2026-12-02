@@ -29,9 +29,24 @@ class ParallelDomains(unittest.TestCase):
         self.assertNotIn('disable_tlsalpn_challenge', config)
 
     def test_unconfigured_public_domain_preserves_legacy_only(self):
-        config = self.render()
+        config = self.render(enabled_services=['gopeed'])
         self.assertNotIn('ereshkigal.cc', config)
         self.assertNotIn('import public_tls', config)
+
+    def test_gopeed_uses_the_standalone_outpost_before_proxying_to_gopeed(self):
+        config = self.render(proxy_public_domain='ereshkigal.cc', enabled_services=['gopeed'])
+        self.assertIn('\ndown.ereshkigal.cc {\n', config)
+        site = config.split('\ndown.ereshkigal.cc {\n', 1)[1].split('\n}\n', 1)[0]
+        self.assertNotIn('down.ereshkigal.dedyn.io', config)
+        self.assertIn('import public_tls', site)
+        self.assertIn('route {', site)
+        callback = site.index('reverse_proxy /outpost.goauthentik.io/* http://ak-outpost-gopeed-outpost:9000')
+        forward_auth = site.index('forward_auth http://ak-outpost-gopeed-outpost:9000')
+        upstream = site.index('reverse_proxy http://gopeed:9999')
+        self.assertLess(callback, forward_auth)
+        self.assertLess(forward_auth, upstream)
+        self.assertIn('uri /outpost.goauthentik.io/auth/caddy', site[forward_auth:upstream])
+        self.assertNotIn('down.ereshkigal.cc', self.render(proxy_public_domain='ereshkigal.cc', enabled_services=[]))
 
 
 if __name__ == '__main__':

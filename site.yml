@@ -9,16 +9,17 @@
         that:
           - enabled_services is sequence
           - enabled_services is not string
-          - enabled_services | difference(['proxy', 'auth', 'wordpress', 'pinchflat', 'immich', 'mealie', 'homepage', 'n8n', 'aria2', 'cloudflare_ddns']) | length == 0
+          - enabled_services | difference(['proxy', 'auth', 'wordpress', 'pinchflat', 'immich', 'mealie', 'homepage', 'n8n', 'gopeed', 'cloudflare_ddns']) | length == 0
         fail_msg: "enabled_services must be a list of supported role names."
       tags: [always]
 
     - name: Validate service prerequisites
       ansible.builtin.assert:
         that:
-          - "'proxy' in enabled_services or enabled_services | difference(['aria2']) | length == 0"
-          - "'auth' in enabled_services or enabled_services | intersect(['mealie', 'homepage']) | length == 0"
-        fail_msg: "Enable proxy for web services, and auth for Mealie/Homepage."
+          - "'proxy' in enabled_services or enabled_services | length == 0"
+          - "'auth' in enabled_services or enabled_services | intersect(['mealie', 'homepage', 'gopeed']) | length == 0"
+          - "'gopeed' not in enabled_services or proxy_public_domain | default('') | trim | length > 0"
+        fail_msg: "Enable proxy for web services, auth for Mealie/Homepage/Gopeed, and set proxy_public_domain for Gopeed."
       tags: [always]
 
   roles:
@@ -61,6 +62,6 @@
     - role: n8n
       when: "'n8n' in enabled_services"
       tags: [n8n]
-    - role: aria2
-      when: "'aria2' in enabled_services"
-      tags: [aria2]
+    - role: gopeed
+      when: "'gopeed' in enabled_services"
+      tags: [gopeed]

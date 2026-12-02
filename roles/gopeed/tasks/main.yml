@@ -1,0 +1,6 @@
+---
+- name: Prepare Gopeed deployment
+  ansible.builtin.import_tasks: prepare.yml
+
+- name: Start Gopeed deployment
+  ansible.builtin.import_tasks: start.yml
