@@ -1,0 +1,12 @@
+---
+- name: Check if the Gopeed stack exists before stopping
+  ansible.builtin.stat:
+    path: "{{ stack_root }}/gopeed/docker-compose.yml"
+  register: gopeed_compose_file
+
+- name: Shut down Gopeed stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/gopeed"
+    state: absent
+    remove_volumes: false
+  when: gopeed_compose_file.stat.exists

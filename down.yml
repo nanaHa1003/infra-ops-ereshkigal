@@ -6,7 +6,13 @@
   tasks:
     # Stop existing stacks, including services omitted from enabled_services.
 
-    - name: Stop aria2 stack
+    - name: Stop Gopeed stack
+      ansible.builtin.import_role:
+        name: gopeed
+        tasks_from: down.yml
+      tags: [gopeed]
+
+    - name: Stop legacy aria2 stack
       ansible.builtin.import_role:
         name: aria2
         tasks_from: down.yml

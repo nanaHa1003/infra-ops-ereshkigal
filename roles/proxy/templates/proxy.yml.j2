@@ -11,7 +11,10 @@ services:
       backend:
         ipv4_address: "{{ proxy_caddy_ipv4_address }}"
 {% else %}
-      - backend
+      backend: {}
+{% endif %}
+{% if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') %}
+      gopeed_auth: {}
 {% endif %}
     ports:
       - "80:80"
@@ -27,3 +30,8 @@ networks:
   backend:
     name: homelab_backend
     external: true
+{% if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') %}
+  gopeed_auth:
+    name: gopeed_auth
+    external: true
+{% endif %}

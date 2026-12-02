@@ -37,7 +37,6 @@ backup_jobs:
       mealie: mealie
       homepage: homepage
       n8n: n8n
-      aria2: aria2
     sources: &backup_database_sources
       - {id: authentik-db, kind: postgres, container: auth-postgresql-1}
       - {id: n8n-db, kind: postgres, container: n8n-n8n-postgres-1}
@@ -55,11 +54,6 @@ backup_jobs:
       - {id: wordpress-plugins, kind: files, path: "{{ storage_root }}/wordpress/html/wp-content/plugins"}
       - {id: wordpress-mu-plugins, kind: files, path: "{{ storage_root }}/wordpress/html/wp-content/mu-plugins", optional: true}
       - {id: wordpress-htaccess, kind: files, path: "{{ storage_root }}/wordpress/html/.htaccess", optional: true}
-      - {id: aria2-config, kind: files, path: "{{ storage_root }}/aria2/config/aria2.conf"}
-      - {id: aria2-settings, kind: files, path: "{{ storage_root }}/aria2/config/setting.conf"}
-      - {id: aria2-script-settings, kind: files, path: "{{ storage_root }}/aria2/config/script.conf"}
-      - {id: aria2-file-filter, kind: files, path: "{{ storage_root }}/aria2/config/文件过滤.conf"}
-      - {id: aria2-scripts, kind: files, path: "{{ storage_root }}/aria2/config/script"}
       - {id: caddy-data, kind: files, path: "{{ storage_root }}/caddy/data"}
       - {id: caddy-config, kind: files, path: "{{ storage_root }}/caddy/config"}
       - {id: caddyfile, kind: files, path: "{{ stack_root }}/proxy/Caddyfile"}
@@ -73,7 +67,6 @@ backup_jobs:
       - {id: mealie-compose, kind: files, path: "{{ stack_root }}/mealie/docker-compose.yml"}
       - {id: homepage-compose, kind: files, path: "{{ stack_root }}/homepage/docker-compose.yml"}
       - {id: n8n-compose, kind: files, path: "{{ stack_root }}/n8n/docker-compose.yml"}
-      - {id: aria2-compose, kind: files, path: "{{ stack_root }}/aria2/docker-compose.yml"}
       - {id: cloudflare-ddns-compose, kind: files, path: "{{ stack_root }}/cloudflare-ddns/docker-compose.yml"}
 
   rustfs_db:

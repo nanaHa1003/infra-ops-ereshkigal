@@ -92,6 +92,24 @@ www.{{ proxy_public_domain }} {
     }
 }
 
+{% if 'gopeed' in (enabled_services | default([])) %}
+down.{{ proxy_public_domain }} {
+    import public_tls
+    route {
+        reverse_proxy /outpost.goauthentik.io/* http://ak-outpost-gopeed-outpost:9000 {
+            header_up X-Forwarded-For {client_ip}
+        }
+        forward_auth http://ak-outpost-gopeed-outpost:9000 {
+            uri /outpost.goauthentik.io/auth/caddy
+            header_up X-Forwarded-For {client_ip}
+        }
+        reverse_proxy http://gopeed:9999 {
+            header_up X-Forwarded-For {client_ip}
+        }
+    }
+}
+
+{% endif %}
 blog.{{ proxy_public_domain }} {
     import public_tls
     root * /apps/wordpress

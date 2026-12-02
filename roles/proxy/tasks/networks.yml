@@ -7,6 +7,6 @@
     state: present
     appends: true
     force: false
-  loop:
-    - homelab_backend
-    - socket_net
+  loop: >-
+    {{ ['homelab_backend', 'socket_net'] +
+       (['gopeed_auth'] if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') else []) }}

@@ -15,7 +15,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTIVE = ("proxy", "auth", "wordpress", "pinchflat", "immich", "mealie", "homepage", "n8n", "aria2")
+ACTIVE = ("proxy", "auth", "wordpress", "pinchflat", "immich", "mealie", "homepage", "n8n", "gopeed")
 
 
 def read_yaml(path):
@@ -74,6 +74,67 @@ class LifecycleContracts(unittest.TestCase):
         service = yaml.safe_load(render(source, context))["services"]["aria2"]
         self.assertEqual(service["cap_add"], ["NET_ADMIN"])
         self.assertIn("/lib/modules:/lib/modules:ro", service["volumes"])
+
+    def test_gopeed_replaces_aria2_in_normal_deploy(self):
+        services = read_yaml("inventory/group_vars/homelab/vars.yml")["enabled_services"]
+        roles = {role["role"] for role in read_yaml("site.yml")[0]["roles"]}
+        self.assertIn("gopeed", services)
+        self.assertIn("gopeed", roles)
+        self.assertNotIn("aria2", services)
+        self.assertNotIn("aria2", roles)
+
+    def test_gopeed_uses_shared_backend_without_publishing_a_host_port(self):
+        context = read_yaml("roles/gopeed/defaults/main.yml")
+        context.update({"storage_root": "/mnt/storage", "timezone": "UTC"})
+        templates = ROOT / "roles/gopeed/templates"
+        source = (templates / "gopeed.yml.j2").read_text()
+        compose = yaml.safe_load(render(source, context))
+        service = compose["services"]["gopeed"]
+        self.assertNotIn("ports", service)
+        self.assertEqual(service["networks"], ["backend"])
+        self.assertEqual(compose["networks"]["backend"], {"name": "homelab_backend", "external": True})
+        self.assertNotIn("command", service)
+        self.assertFalse(any(key.startswith("GOPEED_") for key in service["environment"]))
+        self.assertIn("/mnt/storage/gopeed/downloads:/app/Downloads:Z", service["volumes"])
+        self.assertIn("/mnt/storage/gopeed/storage:/app/storage:Z", service["volumes"])
+        config = json.loads((ROOT / "roles/gopeed/files/config.json").read_text())
+        self.assertNotIn("username", config)
+        self.assertNotIn("password", config)
+        self.assertEqual(config["apiToken"], "")
+        self.assertEqual(config["whiteDownloadDirs"], [config["downloadConfig"]["downloadDir"]])
+
+    def test_caddy_attaches_to_the_outpost_network_with_or_without_a_fixed_ip(self):
+        source = (ROOT / "roles/proxy/templates/proxy.yml.j2").read_text()
+        context = read_yaml("roles/proxy/defaults/main.yml")
+        context.update({"stack_root": "/opt/stack", "storage_root": "/mnt/storage",
+                        "enabled_services": ["gopeed"], "proxy_public_domain": "ereshkigal.cc"})
+        for address in ("", "172.24.0.10"):
+            with self.subTest(address=address):
+                compose = yaml.safe_load(render(source, {**context, "proxy_caddy_ipv4_address": address}))
+                networks = compose["services"]["caddy"]["networks"]
+                self.assertEqual(set(networks), {"backend", "gopeed_auth"})
+                if address:
+                    self.assertEqual(networks["backend"]["ipv4_address"], address)
+                self.assertEqual(compose["networks"]["gopeed_auth"], {"name": "gopeed_auth", "external": True})
+        disabled = yaml.safe_load(render(source, {**context, "enabled_services": []}))
+        self.assertNotIn("gopeed_auth", disabled["networks"])
+
+    def test_gopeed_reports_an_unreachable_outpost_or_stale_host_ports(self):
+        tasks = read_yaml("roles/gopeed/tasks/start.yml")
+        report = next((task for task in tasks if task["name"] == "Report Gopeed Outpost configuration drift"), None)
+        self.assertIsNotNone(report)
+        condition = "{{ " + report["when"][-1].strip() + " }}"
+        for networks, bindings, running, expected in (
+            ({"gopeed_auth": {}}, None, True, "False"),
+            ({"bridge": {}}, {}, True, "True"),
+            ({"gopeed_auth": {}}, {"9000/tcp": [{"HostPort": "9000"}]}, True, "True"),
+            ({"gopeed_auth": {}}, {}, False, "True"),
+        ):
+            with self.subTest(networks=networks, bindings=bindings, running=running):
+                container = {"State": {"Running": running}, "NetworkSettings": {"Networks": networks},
+                             "HostConfig": {"PortBindings": bindings}}
+                self.assertEqual(render(condition, {"gopeed_outpost": {"exists": True, "container": container}}), expected)
+        self.assertEqual(render(condition, {"gopeed_outpost": {"exists": False, "container": None}}), "True")
 
     def normalize_proxy_task(self, parameters):
         with tempfile.TemporaryDirectory(prefix="homelab-proxy-") as directory:

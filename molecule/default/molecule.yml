@@ -110,14 +110,6 @@ provisioner:
             owner: 999
             group: 999
             mode: "0700"
-          - path: "aria2/config"
-            owner: 1000
-            group: 1000
-            mode: "0755"
-          - path: "aria2/downloads"
-            owner: 1000
-            group: 1000
-            mode: "0755"
         # Stub vault_secrets — fake values sufficient for template rendering
         vault_secrets:
           desec:
@@ -149,8 +141,6 @@ provisioner:
             postgres_user: "n8n"
             postgres_password: "test"
             postgres_db: "n8n"
-          aria2:
-            rpc_secret: "test-secret"
           pinchflat:
             username: "test-user"
             password: "test-pass"

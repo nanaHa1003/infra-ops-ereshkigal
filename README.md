@@ -58,7 +58,8 @@ see [parallel Caddy domains](docs/caddy-domain-migration.md).
 │   ├── mealie/          # Mealie recipe manager + AI prompts
 │   ├── homepage/        # Homepage dashboard
 │   ├── n8n/             # n8n automation + PostgreSQL
-│   └── aria2/           # Aria2 download daemon
+│   ├── gopeed/          # Gopeed downloader
+│   └── aria2/           # Retired downloader, retained for recovery
 │
 ├── molecule/
 │   └── default/         # Molecule test scenario (Podman backend)
@@ -100,7 +101,7 @@ roles/<name>/
 | Mealie recipes | `mealie` | `cook.ereshkigal.dedyn.io` |
 | Homepage dashboard | `homepage` | `www.ereshkigal.cc` |
 | n8n automation | `n8n` | `auto.ereshkigal.dedyn.io` |
-| Aria2 downloads | `aria2` | RPC on port 6800 |
+| Gopeed downloads | `gopeed` | `down.ereshkigal.cc` |
 
 ---
 
@@ -168,8 +169,9 @@ to 18 simply by changing n8n's image and volume mount; migrate it separately.
 
 `inventory/group_vars/homelab/vars.yml` controls `enabled_services`. Removing
 an entry skips future deployment; it does not stop an existing service. Web
-services require `proxy`, and Mealie/Homepage require `auth`. The playbook
-validates these prerequisites. Role tags select only the requested role;
+services require `proxy`. Mealie, Homepage, and Gopeed also require `auth`,
+and Gopeed requires `proxy_public_domain`. The playbook validates these
+prerequisites. Role tags select only the requested role;
 run a full deployment to bootstrap a new host and its prerequisite services.
 
 Immich ML defaults to the CPU image on this host because OpenVINO did not run
@@ -259,7 +261,7 @@ vault_secrets:
                    oidc_client_id, oidc_client_secret,
                    oidc_user_group, oidc_admin_group }
   n8n:           { postgres_user, postgres_db, postgres_password }
-  aria2:         { rpc_secret }
+  aria2:         { rpc_secret } # Legacy recovery
   pinchflat:     { username, password }
 ```
 

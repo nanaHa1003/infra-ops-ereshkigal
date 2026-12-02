@@ -47,7 +47,7 @@
         - mealie
         - homepage
         - n8n
-        - aria2
+        - gopeed
       loop_control:
         loop_var: service
 
@@ -67,7 +67,6 @@
         - immich/docker-compose.yml
         - mealie/docker-compose.yml
         - n8n/docker-compose.yml
-        - aria2/docker-compose.yml
 
     # --- Content correctness checks ---
 

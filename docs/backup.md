@@ -53,7 +53,7 @@ vault_secrets:
 ```
 
 These are example field names, not values to replace existing secrets with.
-Retain `vault_secrets.aria2.rpc_secret` for the Aria2 service. Newly produced backup jobs exclude Aria2 session state; the runner retains legacy session-source compatibility.
+Retain `vault_secrets.aria2.rpc_secret` for historical Aria2 recovery. Current backup jobs omit the retired stack’s sources.
 Never paste secret values in chat, use them in command arguments, or commit decrypted Vault/config files.
 After repository initialization, merely editing `restic_password` does not rotate the repository key: use restic's key management procedure and verify access before removing any old key.
 
@@ -70,7 +70,6 @@ The host inventory is the authoritative allowlist. Configured source paths:
 | Mealie | `/mnt/storage/mealie/data/mealie.db`, custom prompts, Compose |
 | Pinchflat | `/mnt/storage/pinchflat/config/db/pinchflat.db`, extras including cookies, Compose |
 | Homepage | persisted config, Compose |
-| Aria2 | config/settings/scripts/filter and Compose; downloads and session excluded |
 | Proxy/DDNS | proxy and socket proxy Compose manifests, Caddyfile/data/config, deSEC update script, Cloudflare DDNS Compose |
 
 PostgreSQL dumps use each running database container's matching `pg_dump`, custom archive format and no ownership/ACL commands.
@@ -82,15 +81,9 @@ Files are copied from explicit roots, with symlinks rejected and change detectio
 The job is not a cross-service or filesystem-wide point-in-time snapshot. Avoid plugin/theme updates or configuration deployments during a backup.
 All required sources must succeed before upload. Missing optional sources are recorded explicitly in the manifest. The Cloudflare DDNS Compose file is backed up; its API token remains in Vault and is not part of the file sources.
 
-Aria2's `superng6/aria2` image reads the RPC token from `SECRET`, which overrides
-`rpc-secret` in its configuration file. The Compose template passes the Vault token
-through that variable. Legacy backups containing an `aria2_session` source use
-the same token for `aria2.saveSession`; current job allowlists omit this source.
-For an older deployment that still backs up session state and used `RPC_SECRET`,
-deploy the `aria2` tag before retrying that legacy backup. Current config-only
-Aria2 backups do not require a session RPC call.
+Gopeed's task store and downloads are outside the automated backup scope during the NetBird rollout.
 
-Excluded from the database/configuration jobs: Immich original media/ML cache, WordPress uploads, Authentik media images, Mealie images/attachments, n8n external binary files/logs, Pinchflat downloads/metadata media, Aria2 downloads/DHT cache, Redis/Valkey caches, raw PostgreSQL/MariaDB volumes, retired New-API, LANraragi and Home Assistant.
+Excluded from the database/configuration jobs: Immich original media/ML cache, WordPress uploads, Authentik media images, Mealie images/attachments, n8n external binary files/logs, Pinchflat downloads/metadata media, Redis/Valkey caches, raw PostgreSQL/MariaDB volumes, retired Aria2 and New-API, LANraragi and Home Assistant.
 Database-only Immich restore cannot recover lost photos. The same limitation applies to other excluded attachments. The local `rustfs_files` job includes the selected service media described below; these media are not copied to B2.
 
 ## Initial deployment, one step at a time
@@ -225,9 +218,8 @@ Authentik media, Mealie attachments, n8n persistent binary data and Pinchflat
 config/downloads. Large roots are read directly; only DB exports/small settings
 enter staging. Live SQLite DB/WAL/SHM/journal files are excluded from direct
 parent trees in favor of the online SQLite export. n8n encryption config and
-Pinchflat extras stay in their existing small staged sources. Aria2 downloads
-and session are excluded from every newly produced job; historical session
-backups remain readable. LANraragi and other unmanaged services are excluded.
+Pinchflat extras stay in their existing small staged sources. Historical Aria2
+snapshots remain readable. LANraragi and other unmanaged services are excluded.
 
 A full backup is not an atomic database/media snapshot. A detected source
 mutation, unreadable source or partial Restic read fails only that job and does
