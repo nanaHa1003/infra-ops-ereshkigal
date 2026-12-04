@@ -30,13 +30,6 @@ class AuthentikUpgradeContract(unittest.TestCase):
         image = self.auth_defaults["auth_authentik_image"]
         self.assertRegex(image, r"^ghcr\.io/goauthentik/server:\d{4}\.\d+\.\d+$")
 
-    def test_recovery_accepts_current_and_previous_authentik_image_families(self):
-        services = read_yaml("roles/recovery/vars/services.yml")
-        pattern = services["recovery_service_registry"]["auth"]["verification"]["image_pattern"]
-        self.assertRegex("ghcr.io/goauthentik/server:2026.5.7", pattern)
-        self.assertRegex(self.auth_defaults["auth_authentik_image"], pattern)
-        self.assertNotRegex("ghcr.io/goauthentik/server:2026.6.0", pattern)
-
     def test_proxy_uses_the_host_pinned_address(self):
         self.assertTrue(self.host.get("proxy_caddy_ipv4_address"),
                         "the host must pin the address used by Caddy")

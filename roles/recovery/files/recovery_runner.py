@@ -23,7 +23,7 @@ from recovery_state import PHASES, advance_service, cleanup_preview, open_run, r
 
 from recovery_databases import restore_database, stop_recovery_databases, _docker, running_volume_users, wait_database
 from recovery_activate import begin_activation, finish_activation, check_activation_ready, validate_activation_environment
-from recovery_verify import verify_service, write_report
+from recovery_verify import VerificationError, verify_service, write_report
 
 HOST_LOCK_ROOT = '/run/homelab-recovery'
 
@@ -272,8 +272,10 @@ def restore_and_verify(config, plan, state, verify_only):
         for service in config['services']:
             try:
                 result=verify_service(service,model,target,state)
-            except Exception:
+            except Exception as error:
+                failed_check = str(error) if isinstance(error, VerificationError) else 'verification_failed'
                 failure={'service':service,'status':'failed','checks':{},'limitations':['verification_failed'],'activation_blockers':['verification_failed']}
+                failure['failed_check'] = failed_check
                 state['results'][service]=failure
                 save_state(state)
                 write_report(state,results+[failure],Path(state['_run_root'])/'report.json')

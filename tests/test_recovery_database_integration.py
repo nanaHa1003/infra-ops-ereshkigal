@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'roles/recovery/files'), str(ROOT / 'roles/backup/files')]
 from recovery_databases import _docker, _restore_postgres, _restore_mariadb, pg_sql, mysql_sql, database_spec, restore_database, stop_recovery_databases, BackupError
 from recovery_state import open_run, advance_service
+from recovery_verify import verify_service
 from backup_sources import database_export
 from recovery_pull import pull_fixture_image
 
@@ -79,6 +80,11 @@ class RealDatabaseRecovery(unittest.TestCase):
             target = {'storage_root': str(base/'storage'), 'stack_root': str(base/'stack'), 'storage_mount': '/', 'scratch_root': str(scratch), 'services': [service], 'run_id': run, 'registry': {service: {'sources': {'database': {'kind': kind, 'target': 'db', 'layout': 'database', 'owner': 0, 'group': 0, 'mode': '0700'}}}}, 'image_variables': {DB_IMAGES[service]: image}, 'secrets': {'authentik': {'pgpass': 'fake-app'}, 'n8n': {'postgres_user': 'app', 'postgres_db': 'appdb', 'postgres_password': 'fake-app'}, 'immich': {'db_username': 'app', 'db_database_name': 'appdb', 'db_password': 'fake-app'}, 'wordpress': {'mysql_user': 'app', 'mysql_database': 'appdb', 'mysql_password': 'fake-app'}}}
             result = restore_database(service, model, target, state)
             self.assertEqual(result['status'], 'passed')
+            if service != 'n8n':
+                # These fixtures use generic tables. The separate n8n case exercises its actual credential schema.
+                verification = verify_service(service, model, target, state)
+                self.assertTrue(verification['checks']['database_readable'])
+                self.assertEqual(verification['checks']['counts']['status'], 'baseline_unavailable')
             inspection=json.loads(_docker(['inspect','--format','{"host":{{json .HostConfig}},"mounts":{{json .Mounts}},"run":{{json (index .Config.Labels "homelab.recovery.run")}}}',state['databases'][service]['name']]))
             self.assertFalse(inspection['host'].get('Privileged'))
             self.assertFalse(inspection['host'].get('PortBindings'))

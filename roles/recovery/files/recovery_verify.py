@@ -7,16 +7,20 @@ import sqlite3
 from contextlib import closing
 
 from backup_common import BackupError, checked_path
-from recovery_databases import _docker, database_spec, pg_sql, mysql_sql, identifier, literal
+from recovery_databases import _docker, _mysql_identifier, database_spec, pg_sql, mysql_sql, identifier
 
-# Schema families are deliberately bounded. Unknown versions remain unverified.
-SCHEMAS = {
-    'auth': (r':2026\.5\.', {'users':'authentik_core_user', 'applications':'authentik_core_application', 'providers':'authentik_core_provider', 'flows':'authentik_flows_flow'}),
-    'n8n': (r':2\.28\.', {'workflows':'workflow_entity', 'credentials':'credentials_entity'}),
-    'immich': (r':v2\.', {'assets':'asset', 'users':'user', 'albums':'album'}),
-    'mealie': (r':v3\.', {'recipes':'recipes','users':'users'}),
-    'pinchflat': (r':v?[0-9]{4}\.[0-9]+\.[0-9]+(?:@sha256:[a-f0-9]{64})?$', {'sources':'sources','profiles':'media_profiles'}),
-}
+
+class VerificationError(BackupError):
+    """A named check failed. Its identifier is safe to include in the report."""
+
+
+def run_check(name, operation, *args):
+    try:
+        return operation(*args)
+    except VerificationError:
+        raise
+    except Exception as error:
+        raise VerificationError(name) from error
 
 
 def compare_counts(actual, baseline):
@@ -72,10 +76,9 @@ def check_n8n_cli(options):
     return {'status':'passed','count':expected}
 
 
-def verify_n8n_credentials(model, state):
-    target = state['_verification_target']
+def verify_n8n_credentials(spec, target, state):
     runtime = state['databases']['n8n']
-    spec = database_spec('n8n',model,target,state)
+    # The export CLI reports an error when the credential store is empty.
     count = int(pg_sql(runtime,'SELECT count(*) FROM credentials_entity;',runtime['database']))
     options = {**spec, 'image':target['image_variables']['n8n_image'], 'database_host':runtime['name'], 'name':'recovery-cli-'+state['run_id'], 'config_file':str(Path(target['storage_root'])/'n8n/data/config'), 'expected_count':count}
     name=options['name']
@@ -88,41 +91,58 @@ def verify_n8n_credentials(model, state):
     return result
 
 
+def verify_sqlite(spec, baseline):
+    with closing(sqlite3.connect(Path(spec['target_file']).as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
+        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:
+            raise BackupError('SQLite verification failed')
+        names = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+        counts = {name: db.execute('SELECT count(*) FROM ' + identifier(name)).fetchone()[0] for name in names}
+    return compare_counts(counts, baseline)
+
+
+def verify_database_counts(spec, service, target, baseline, query):
+    # Historical profiles may supply counts using the registry's logical table names.
+    tables = target['registry'][service].get('verification', {}).get('tables', {})
+    quote_table = identifier if spec['kind'] == 'postgres' else _mysql_identifier
+    if service == 'wordpress':
+        prefix = target.get('database_options', {}).get('wordpress', {}).get('table_prefix')
+        if not isinstance(prefix, str) or not re.fullmatch(r'[a-zA-Z0-9_]+', prefix):
+            raise VerificationError('wordpress_table_prefix_confirmation_required')
+        tables = {name: prefix + name for name in ('posts', 'options', 'users')}
+    counts = {
+        key: int(query(spec, 'SELECT count(*) FROM ' + quote_table(tables.get(key, key)) + ';', spec['database']))
+        for key in baseline.get('tables', baseline)
+    }
+    return compare_counts(counts, baseline)
+
+
 def verify_service(service, model, target, state):
     spec=database_spec(service,model,target,state)
     checks={}; limitations=[]; blockers=media_blockers(service,target)
     if spec:
         source=spec['source']; baseline=source.get('verification',{}).get('baseline')
         if spec['kind']=='sqlite':
-            with closing(sqlite3.connect(Path(spec['target_file']).as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
-                if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise BackupError('SQLite verification failed')
-                names=[row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
-                counts={name:db.execute('SELECT count(*) FROM '+identifier(name)).fetchone()[0] for name in names}
-            checks['counts']=compare_counts(counts,baseline)
-        elif service in SCHEMAS:
-            definition=target['registry'][service].get('verification',{})
-            if not definition: raise BackupError('versioned verification registry missing')
-            pattern,tables=definition['image_pattern'],definition['tables']
-            if not any(re.search(pattern,row['image']) for row in model.get('images',{}).get(service,[])):
-                limitations.append('application_schema_version_unsupported'); blockers.append('application_schema_version_unsupported')
+            checks['counts'] = run_check('sqlite_verification_failed', verify_sqlite, spec, baseline)
+        else:
+            query = pg_sql if spec['kind'] == 'postgres' else mysql_sql
+            response = run_check('database_readability_failed', query, spec, 'SELECT 1;', spec['database'])
+            if response != '1':
+                raise VerificationError('database_readability_failed')
+            checks['database_readable'] = True
+            if baseline is None:
+                checks['counts'] = compare_counts({}, baseline)
             else:
-                counts={key:int(pg_sql(spec,'SELECT count(*) FROM '+identifier(table)+';',spec['database'])) for key,table in tables.items()}
-                checks['counts']=compare_counts(counts,baseline)
-            if service=='n8n':
-                state['_verification_target']=target
-                checks['credential_decryption']=verify_n8n_credentials(model,state)
-        elif service=='wordpress':
-            prefix=target.get('database_options',{}).get('wordpress',{}).get('table_prefix')
-            if not isinstance(prefix,str) or not re.fullmatch(r'[a-zA-Z0-9_]+',prefix):
-                blockers.append('wordpress_table_prefix_confirmation_required')
-            else:
-                counts={table:int(mysql_sql(spec,'SELECT count(*) FROM `'+prefix+table+'`;',spec['database'])) for table in ('posts','options','users')}
-                checks['counts']=compare_counts(counts,baseline)
+                checks['counts'] = run_check('database_count_verification_failed', verify_database_counts,
+                                             spec, service, target, baseline, query)
+            if service == 'n8n':
+                checks['credential_decryption'] = run_check('n8n_credential_verification_failed',
+                                                            verify_n8n_credentials, spec, target, state)
         if checks.get('counts',{}).get('status')=='baseline_unavailable': limitations.append('snapshot_count_baseline_unavailable')
     else:
         limitations.append('configuration_only_verification')
         if service=='proxy':
-            validate_caddy(target['image_variables']['proxy_caddy_image'],str(Path(target['stack_root'])/'proxy/Caddyfile'))
+            run_check('caddy_config_validation_failed', validate_caddy,
+                      target['image_variables']['proxy_caddy_image'], str(Path(target['stack_root'])/'proxy/Caddyfile'))
             checks['caddy_config_valid']=True
         if service=='homepage':
             import yaml

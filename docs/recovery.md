@@ -78,9 +78,12 @@ failure, preserving data. SQLite restoration rejects leftover WAL/SHM files.
 The protected target report is
 `/var/lib/homelab-recovery/runs/<run_id>/report.json`. Decrypted n8n credentials
 exist only in the CLI container's tmpfs; reports contain counts, not secrets or
-secret hashes. Missing historical row-count baselines produce limited
-verification. Unsupported versions/schemas, decryption failures and missing
-media can block activation.
+secret hashes. PostgreSQL and MariaDB verification queries the restored
+database and compares row counts when a historical baseline is available.
+Without a baseline, the report records database readability and marks data
+verification as limited. SQLite checks integrity and compares available counts.
+Failed database or application checks include a `failed_check` identifier in
+the report. Failed checks and missing media can block activation.
 
 Restore retries, verification and activation recheck actual historical
 Compose/Vault fields; reusing a revision label does not bypass comparison.
@@ -117,7 +120,7 @@ startup begins.
    cannot resume writes or receive traffic. Retain a fencing reference.
 3. Review the protected report. For limited verification without historical
    baselines, record service-specific review in `recover_accept_limited`.
-   This cannot override failures, unknown schemas or missing-media blockers.
+   This cannot override failed checks or missing-media blockers.
 4. Select `recover_activate_services` from restored services and include their
    dependencies. Proxy/Homepage require Authentik; Homepage activates with Proxy.
    Services requiring missing media remain stopped. Restore media to the expected

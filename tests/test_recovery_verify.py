@@ -22,6 +22,59 @@ class RecoveryVerification(unittest.TestCase):
         self.assertEqual(result['baseline'], {'workflows': 0})
         self.assertEqual(self.module.compare_counts({'workflows': 0}, None)['status'], 'baseline_unavailable')
 
+    def test_database_verification_does_not_infer_schema_from_image_tags(self):
+        import yaml
+        registry = yaml.safe_load((ROOT / 'roles/recovery/vars/services.yml').read_text())['recovery_service_registry']
+        cases = (
+            ('auth', 'postgres', 'ghcr.io/goauthentik/server:2027.2.0', 'pg_sql'),
+            ('immich', 'postgres', 'ghcr.io/immich-app/immich-server@sha256:' + 'a' * 64, 'pg_sql'),
+            ('wordpress', 'mariadb', 'wordpress:6.9-fpm', 'mysql_sql'),
+        )
+        for service, kind, image, operation in cases:
+            with self.subTest(service=service):
+                spec = {'kind': kind, 'database': 'restored', 'source': {}}
+                model = {'images': {service: [{'image': image}]}}
+                target = {'registry': registry, 'media_evidence': {service: {'reference': 'fixture'}}}
+                with patch.object(self.module, 'database_spec', return_value=spec), \
+                        patch.object(self.module, operation, return_value='1') as query:
+                    result = self.module.verify_service(service, model, target, {})
+                query.assert_called_once_with(spec, 'SELECT 1;', 'restored')
+                self.assertTrue(result['checks']['database_readable'])
+                self.assertEqual(result['limitations'], ['snapshot_count_baseline_unavailable'])
+                self.assertEqual(result['activation_blockers'], [])
+
+    def test_database_verification_still_compares_supplied_historical_counts(self):
+        spec = {'kind': 'postgres', 'database': 'restored', 'source': {'verification': {'baseline': {'tables': {'users': 9}}}}}
+        target = {'registry': {'auth': {'verification': {'tables': {'users': 'authentik_core_user'}}}}}
+        with patch.object(self.module, 'database_spec', return_value=spec), \
+                patch.object(self.module, 'pg_sql', side_effect=['1', '9']) as query:
+            result = self.module.verify_service('auth', {}, target, {})
+        self.assertEqual(result['checks']['counts']['status'], 'matched')
+        self.assertEqual(query.call_args.args[1], 'SELECT count(*) FROM "authentik_core_user";')
+        with patch.object(self.module, 'database_spec', return_value=spec), \
+                patch.object(self.module, 'pg_sql', side_effect=['1', '8']):
+            with self.assertRaisesRegex(self.module.VerificationError, '^database_count_verification_failed$'):
+                self.module.verify_service('auth', {}, target, {})
+
+    def test_n8n_still_checks_decryption_without_a_historical_baseline(self):
+        spec = {'kind': 'postgres', 'database': 'restored', 'source': {}}
+        target = {'registry': {}}
+        state = {}
+        with patch.object(self.module, 'database_spec', return_value=spec), \
+                patch.object(self.module, 'pg_sql', return_value='1'), \
+                patch.object(self.module, 'verify_n8n_credentials', return_value={'status': 'passed', 'count': 1}) as decrypt:
+            result = self.module.verify_service('n8n', {}, target, state)
+        decrypt.assert_called_once_with(spec, target, state)
+        self.assertEqual(result['checks']['credential_decryption'], {'status': 'passed', 'count': 1})
+        self.assertEqual(result['limitations'], ['snapshot_count_baseline_unavailable'])
+
+    def test_database_query_failure_identifies_the_check_without_exposing_details(self):
+        spec = {'kind': 'postgres', 'database': 'restored', 'source': {}}
+        with patch.object(self.module, 'database_spec', return_value=spec), \
+                patch.object(self.module, 'pg_sql', side_effect=self.module.BackupError('sensitive details')):
+            with self.assertRaisesRegex(self.module.BackupError, '^database_readability_failed$'):
+                self.module.verify_service('auth', {}, {}, {})
+
     def test_n8n_wrong_key_fails_without_plaintext_output(self):
         with patch.object(self.module, '_docker', side_effect=self.module.BackupError('Docker failed')):
             with self.assertRaisesRegex(self.module.BackupError, 'n8n credential decryption failed'):
@@ -56,9 +109,10 @@ class RecoveryWiring(unittest.TestCase):
         config={'services':['auth'],'target':{},'registry':{},'secrets':{}}
         plan={'model':{},'image_variables':{}}
         state['results']={}
-        with patch.object(runner,'check_reservations'),patch.object(runner,'guard_running_mounts'),patch.object(runner,'validate_snapshot_inputs'),patch.object(runner,'save_state'), patch.object(runner,'write_report'), patch.object(runner,'restore_database'), patch.object(runner,'verify_service',side_effect=runner.BackupError('fixture fail')), patch.object(runner,'stop_recovery_databases') as stop:
+        with patch.object(runner,'check_reservations'),patch.object(runner,'guard_running_mounts'),patch.object(runner,'validate_snapshot_inputs'),patch.object(runner,'save_state'), patch.object(runner,'write_report') as report, patch.object(runner,'restore_database'), patch.object(runner,'verify_service',side_effect=runner.VerificationError('database_readability_failed')), patch.object(runner,'stop_recovery_databases') as stop:
             with self.assertRaises(runner.BackupError): runner.restore_and_verify(config,plan,state,False)
         stop.assert_called_once_with(state)
+        self.assertEqual(report.call_args.args[1][0]['failed_check'], 'database_readability_failed')
 
 class Cancellation(unittest.TestCase):
     def test_termination_runs_database_cleanup(self):
