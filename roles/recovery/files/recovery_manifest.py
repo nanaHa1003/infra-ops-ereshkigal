@@ -120,6 +120,9 @@ def normalize_manifest(raw: dict, selection: dict, legacy_profile: dict) -> dict
         safe_id(service)
         if not isinstance(values, list) or any(not isinstance(item, dict) or not isinstance(item.get("image"), str) for item in values):
             raise BackupError("invalid service image metadata")
+    if "auth" in images:
+        # Older snapshots can list the retired sidecar even for Redis-free Authentik releases.
+        images = {**images, "auth": [row for row in images["auth"] if row.get("service") != "redis"]}
     limitations = list(raw.get("limitations", []))
     if legacy:
         limitations.append("legacy_snapshot")

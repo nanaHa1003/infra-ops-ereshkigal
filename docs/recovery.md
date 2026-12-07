@@ -43,6 +43,9 @@ paths and image digests with service labels. Database metadata can include
 `version`, `database`, `role`, `extensions`, `preload_libraries`, `definers` and
 `verification`; the domain belongs in `recover_legacy_profile.domain`. Leave
 unknown historical counts unavailable instead of using current live counts.
+For Authentik 2025.10 and later, recovery ignores retired Redis sidecar records
+in snapshots. Use a matching historical deployment checkout to recover Authentik
+releases that still require Redis.
 
 ## Plan, restore and verify
 

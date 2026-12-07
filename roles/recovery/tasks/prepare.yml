@@ -45,7 +45,6 @@
     tasks_from: prepare.yml
   vars:
     auth_postgres_image: '{{ recovery_pinned_plan.image_variables.auth_postgres_image }}'
-    auth_redis_image: '{{ recovery_pinned_plan.image_variables.auth_redis_image }}'
     auth_authentik_image: '{{ recovery_pinned_plan.image_variables.auth_authentik_image }}'
   when: '''auth'' in recover_services'
 - name: Prepare pinned wordpress files

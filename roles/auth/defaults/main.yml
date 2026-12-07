@@ -3,7 +3,6 @@
 
 auth_authentik_image: "ghcr.io/goauthentik/server:2026.11.0"
 auth_postgres_image: "postgres:18-alpine"
-auth_redis_image: "redis:alpine"
 
 # Upstream defaults. Narrow this to the actual proxy addresses per host.
 auth_trusted_proxy_cidrs: "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fe80::/10,::1/128"

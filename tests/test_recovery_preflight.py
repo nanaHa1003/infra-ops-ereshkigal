@@ -61,6 +61,36 @@ class RecoveryPreflight(unittest.TestCase):
         config["state_root"] = "/var/lib/recovery-two"
         self.assertNotEqual(self.module.profile_hash(config), original)
 
+    def test_authentik_plan_accepts_snapshots_with_or_without_retired_redis(self):
+        selection = {"host": "old", "job": "db", "snapshot_id": "a" * 64, "manifest_path": "/manifest.json"}
+        config = {"source": {"repository": "db", "host": "old", "job": "db", "staging_path": "/old/staging", "snapshot": "latest"},
+                  "repository": {"url": "/fixture/repo"}, "services": ["auth"],
+                  "state_root": "/var/lib/recovery-one", "registry": {},
+                  "target": {"host": "new", "machine_id": "new-machine", "architecture": "amd64",
+                             "storage_root": "/srv/data", "stack_root": "/opt/stack", "storage_mount": "/srv",
+                             "min_free_bytes": 100, "distribution": "Fedora", "release": "44"}}
+        digest = "sha256:" + "a" * 64
+        images = [{"service": service, "image": image, "architecture": "amd64", "os": "linux",
+                   "registry_digests": [f"{image.split(':')[0]}@{digest}"]}
+                  for service, image in (("postgresql", "postgres:18-alpine"),
+                                         ("authentik-server", "ghcr.io/goauthentik/server:2026.11.0"),
+                                         ("authentik-worker", "ghcr.io/goauthentik/server:2026.11.0"))]
+        legacy_redis = {"service": "redis", "image": "redis:alpine", "architecture": "amd64", "os": "linux"}
+        for retired_images in ([], [legacy_redis]):
+            with self.subTest(legacy_redis=bool(retired_images)):
+                manifest = {"schema_version": 2, "host": "old", "job": "db", "images": {"auth": images + retired_images},
+                            "sources": {"authentik-media": {"kind": "files", "optional_absent": True, "artifacts": []}}}
+                with patch.object(self.module, "_registry_roots", return_value=([], {})), \
+                        patch.object(self.module, "preflight_issues", return_value=[]), \
+                        patch.object(self.module, "select_snapshot", return_value=selection), \
+                        patch.object(self.module, "restic", return_value=json.dumps(manifest)), \
+                        patch.object(self.module, "_write_private") as write:
+                    self.module.create_plan(config)
+                plan = write.call_args.args[1]
+                self.assertEqual(plan["blockers"], [])
+                self.assertEqual(plan["image_variables"], {"auth_postgres_image": f"postgres@{digest}",
+                    "auth_authentik_image": f"ghcr.io/goauthentik/server@{digest}"})
+
     def test_download_rejects_corrupt_artifact_before_reserving_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
