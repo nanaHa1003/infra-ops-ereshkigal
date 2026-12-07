@@ -80,7 +80,7 @@ class RecoveryAnsible(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertNotIn('Start/Update',result.stdout)
         memberships = {
-            'auth': {'postgresql': {'data'}, 'redis': {'data'},
+            'auth': {'postgresql': {'data'},
                      'authentik-server': {'backend', 'data'}, 'authentik-worker': {'socket_net', 'data'}},
             'n8n': {'n8n-postgres': {'data'}, 'n8n': {'backend', 'data'}},
             'wordpress': {'mariadb': {'data'}, 'wordpress': {'backend', 'data'}},
@@ -95,6 +95,7 @@ class RecoveryAnsible(unittest.TestCase):
                 self.assertEqual(compose['networks']['data'], {'internal': True})
                 self.assertEqual(compose['networks']['backend'], {'external': True, 'name': 'homelab_backend'})
                 if service == 'auth':
+                    self.assertEqual(set(compose['services']), set(memberships[service]))
                     self.assertEqual(compose['networks']['socket_net'], {'external': True, 'name': 'socket_net'})
                 for container, networks in memberships[service].items():
                     self.assertEqual(set(compose['services'][container]['networks']), networks, container)

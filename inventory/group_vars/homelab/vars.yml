@@ -53,10 +53,6 @@ storage_permissions:
     owner: 70
     group: 70
     mode: "0700"
-  - path: "authentik/redis"
-    owner: 999
-    group: 1000
-    mode: "0755"
   # WordPress
   - path: "wordpress/db"
     owner: 999

@@ -51,7 +51,7 @@ see [parallel Caddy domains](docs/caddy-domain-migration.md).
 ├── roles/
 │   ├── common/          # OS baseline: Docker CE, SELinux, storage dirs, DDNS cron
 │   ├── proxy/           # Caddy reverse proxy + Docker socket proxies
-│   ├── auth/            # Authentik (PostgreSQL + Redis + server + worker)
+│   ├── auth/            # Authentik (PostgreSQL + server + worker)
 │   ├── wordpress/       # WordPress FPM + MariaDB
 │   ├── pinchflat/       # Pinchflat YouTube media manager
 │   ├── immich/          # Immich + CPU ML + PostgreSQL + Valkey
@@ -206,7 +206,7 @@ Caddy is recreated when its Caddyfile changes so it reads the new bind-mounted
 file, even when the image and Compose definition are unchanged.
 
 Authentik, n8n and WordPress each use a Compose-managed internal data network.
-Their databases and Authentik's Redis attach only to that stack's data network.
+Their databases attach only to their respective stack's data network.
 Caddy still reaches the application frontends through `homelab_backend`, and
 the Authentik worker keeps its outbound access through `socket_net`.
 Database backups run through `docker exec` by container name. Recovery
