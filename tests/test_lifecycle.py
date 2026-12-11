@@ -15,7 +15,12 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTIVE = ("proxy", "auth", "wordpress", "pinchflat", "immich", "mealie", "homepage", "n8n", "gopeed", "filebrowser")
+# Cloudflare DDNS has a standalone lifecycle and no prepare/down entry points.
+ACTIVE = tuple(
+    service
+    for service in yaml.safe_load((ROOT / "inventory/group_vars/homelab/vars.yml").read_text())["enabled_services"]
+    if service != "cloudflare_ddns"
+)
 
 
 def read_yaml(path):

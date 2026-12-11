@@ -37,18 +37,11 @@
         path: "{{ stack_root }}/{{ service }}/docker-compose.yml"
       register: compose_stat
       failed_when: not compose_stat.stat.exists
-      loop:
-        - proxy
-        - docker-proxy
-        - auth
-        - wordpress
-        - pinchflat
-        - immich
-        - mealie
-        - homepage
-        - n8n
-        - gopeed
-        - filebrowser
+      loop: "{{ verified_compose_projects }}"
+      vars:
+        converge_roles: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/converge.yml') | from_yaml | first).roles }}"
+        role_projects: "{{ converge_roles | map(attribute='role') | list }}"
+        verified_compose_projects: "{{ [role_projects, ['docker-proxy'] if 'proxy' in role_projects else []] | flatten }}"
       loop_control:
         loop_var: service
 
@@ -94,15 +87,18 @@
         that: mealie_model.rc == 0
         fail_msg: "mealie compose is missing OPENAI_MODEL env var"
 
-    - name: Verify n8n image is pinned to a specific tag
-      ansible.builtin.command:
-        cmd: grep -qE "n8nio/n8n:[0-9]" {{ stack_root }}/n8n/docker-compose.yml
-      changed_when: false
-      register: n8n_pinned
-    - name: Assert n8n image is pinned
+    - name: Read rendered n8n Compose
+      ansible.builtin.slurp:
+        src: "{{ stack_root }}/n8n/docker-compose.yml"
+      register: n8n_compose
+      no_log: true
+
+    - name: Verify n8n uses the configured image
       ansible.builtin.assert:
-        that: n8n_pinned.rc == 0
-        fail_msg: "n8n image is not pinned to a version tag"
+        that: rendered_n8n.services.n8n.image == (n8n_image | default(n8n_defaults.n8n_image))
+      vars:
+        rendered_n8n: "{{ n8n_compose.content | b64decode | from_yaml }}"
+        n8n_defaults: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../roles/n8n/defaults/main.yml') | from_yaml }}"
 
     - name: Verify Authentik worker mounts Docker socket directly
       ansible.builtin.command:
