@@ -1,0 +1,51 @@
+http:
+  port: 8080
+  trustProxyHeaders: true
+{% if filebrowser_proxy_subnets | default([]) %}
+  trustedProxies:
+{% for subnet in filebrowser_proxy_subnets %}
+    - {{ subnet | to_json }}
+{% endfor %}
+{% endif %}
+
+server:
+  sources:
+    - name: Gopeed Downloads
+      path: /srv/downloads
+      config:
+        defaultEnabled: true
+        private: true
+        defaultPermissions:
+          view: true
+          download: true
+          create: false
+          modify: false
+          delete: false
+    - name: My Files
+      path: /srv/personal
+      config:
+        defaultEnabled: true
+        defaultUserScope: /
+        createUserDir: true
+        private: true
+        defaultPermissions:
+          view: true
+          download: true
+          create: true
+          modify: true
+          delete: true
+
+auth:
+  methods:
+    password:
+      enabled: false
+    oidc:
+      enabled: true
+      issuerUrl: {{ filebrowser_oidc_issuer_url | to_json }}
+      scopes: "openid profile email"
+      userIdentifier: preferred_username
+      groupsClaim: groups
+      userGroups:
+        - {{ filebrowser_oidc_user_group | to_json }}
+        - {{ filebrowser_oidc_admin_group | to_json }}
+      adminGroup: {{ filebrowser_oidc_admin_group | to_json }}

@@ -1,0 +1,9 @@
+---
+- name: Start or update File Browser Quantum
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/filebrowser"
+    state: present
+    pull: "{{ 'always' if pull_images | default(false) | bool else 'missing' }}"
+    recreate: "{{ 'always' if (filebrowser_config.changed | default(false)) or (filebrowser_force_restart | bool) else 'auto' }}"
+    wait: true
+  tags: [molecule-notest]

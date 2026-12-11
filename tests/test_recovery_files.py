@@ -112,6 +112,33 @@ class RecoveryFiles(unittest.TestCase):
         self.assertEqual((self.root / "replacement/homepage/config/settings.yml").read_text(), "snapshot")
         self.assertEqual((self.root / "replacement/homepage/other/other.yml").read_text(), "second snapshot")
 
+    def test_filebrowser_recovery_requires_and_maps_personal_files(self):
+        registry = yaml.safe_load((ROOT / "roles/recovery/vars/services.yml").read_text())["recovery_service_registry"]
+        self.registry = registry
+        self.target["services"] = ["filebrowser"]
+        self.model["sources"] = {
+            "filebrowser-db": {
+                "kind": "sqlite",
+                "artifacts": [{"relative_path": "filebrowser-db/database.sqlite", "entry_type": "file"}],
+            },
+        }
+        with self.assertRaisesRegex(self.module.BackupError, "required recovery source unavailable"):
+            self.mappings()
+
+        self.model["sources"]["filebrowser-users"] = {
+            "kind": "files",
+            "capture": "direct",
+            "artifacts": [{"relative_path": "filebrowser-users/alice/document.txt", "entry_type": "file"}],
+        }
+        mappings = {row["source_id"]: row for row in self.mappings()}
+        self.assertEqual(
+            Path(mappings["filebrowser-db"]["target"]),
+            self.root / "replacement/filebrowser/data/database.sqlite",
+        )
+        personal = mappings["filebrowser-users"]
+        self.assertEqual(Path(personal["target"]), self.root / "replacement/filebrowser/users/alice/document.txt")
+        self.assertEqual((personal["owner"], personal["group"]), (1000, 1000))
+
     def test_registry_covers_current_backup_sources_with_static_paths(self):
         path = ROOT / "roles/recovery/vars/services.yml"
         self.assertTrue(path.exists(), "missing service destination registry")

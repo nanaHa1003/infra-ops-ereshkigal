@@ -56,6 +56,13 @@
   vars:
     homepage_image: '{{ recovery_pinned_plan.image_variables.homepage_image }}'
   when: recovery_activation_service == 'homepage'
+- name: Start pinned File Browser Quantum service
+  ansible.builtin.include_role:
+    name: filebrowser
+    tasks_from: start.yml
+  vars:
+    filebrowser_image: '{{ recovery_pinned_plan.image_variables.filebrowser_image }}'
+  when: recovery_activation_service == 'filebrowser'
 - name: Start pinned n8n service
   ansible.builtin.include_role:
     name: n8n

@@ -47,3 +47,4 @@
     - role: homepage
     - role: n8n
     - role: gopeed
+    - role: filebrowser

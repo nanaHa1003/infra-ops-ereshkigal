@@ -194,3 +194,7 @@ Validate media references and application behavior before activation. Successful
 file restoration alone does not establish a complete, coherent application
 library. Recovery time depends on snapshot size, storage/network throughput and
 database import/index work; measure it with the intended target and dataset.
+
+### File Browser Quantum
+
+Select a `rustfs_files` snapshot to recover `filebrowser`. It contains the SQLite export and the personal folders. Supply the File Browser OIDC client ID and secret in the target's Vault configuration and set `proxy_public_domain` for the HTTPS route. Restore Authentik and Caddy alongside File Browser. Before activating File Browser, make sure the replacement host can resolve and reach the configured Authentik issuer. The application fetches its OIDC discovery document at startup. Gopeed downloads use their own retention policy. Restore or mount them separately at `{{ storage_root }}/gopeed/downloads` if they are needed on the target.

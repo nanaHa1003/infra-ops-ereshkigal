@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: nanaha1003
+  description: Deploy File Browser Quantum with Authentik OIDC.
+  license: MIT
+  min_ansible_version: "2.22"
+dependencies: []

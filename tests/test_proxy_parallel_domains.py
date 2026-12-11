@@ -49,5 +49,15 @@ class ParallelDomains(unittest.TestCase):
         self.assertNotIn('down.ereshkigal.cc', self.render(proxy_public_domain='ereshkigal.cc', enabled_services=[]))
 
 
+    def test_filebrowser_uses_public_tls_and_native_oidc(self):
+        config = self.render(proxy_public_domain='ereshkigal.cc', enabled_services=['filebrowser'])
+        site = config.split('files.ereshkigal.cc {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('import public_tls', site)
+        self.assertIn('reverse_proxy http://filebrowser:8080', site)
+        self.assertNotIn('forward_auth', site)
+        self.assertNotIn('remote_ip', site)
+        self.assertNotIn('files.ereshkigal.cc', self.render(proxy_public_domain='ereshkigal.cc'))
+
+
 if __name__ == '__main__':
     unittest.main()

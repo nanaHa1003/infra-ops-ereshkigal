@@ -1,0 +1,64 @@
+---
+- name: Require File Browser Quantum OIDC credentials
+  ansible.builtin.assert:
+    that:
+      - vault_secrets.filebrowser.oidc_client_id | default('') | trim | length > 0
+      - vault_secrets.filebrowser.oidc_client_secret | default('') | trim | length > 0
+    fail_msg: Set vault_secrets.filebrowser.oidc_client_id and oidc_client_secret in Ansible Vault.
+
+- name: Create File Browser Quantum stack directory
+  ansible.builtin.file:
+    path: "{{ stack_root }}/filebrowser"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create File Browser Quantum persistent directories
+  ansible.builtin.file:
+    path: "{{ storage_root }}/{{ item.path }}"
+    state: directory
+    owner: '1000'
+    group: '1000'
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: filebrowser/data, mode: '0700'}
+    - {path: filebrowser/users, mode: '0700'}
+    - {path: gopeed/downloads, mode: '0755'}
+
+- name: Discover File Browser Quantum proxy network
+  community.docker.docker_network_info:
+    name: filebrowser_proxy
+  register: filebrowser_proxy_network_info
+  tags: [molecule-notest]
+
+- name: Require an allocated File Browser Quantum proxy subnet
+  ansible.builtin.assert:
+    that:
+      - filebrowser_proxy_network_info.network.IPAM.Config | default([], true) | selectattr('Subnet', 'defined') | list | length > 0
+    fail_msg: Deploy the proxy role with File Browser Quantum enabled to create the filebrowser_proxy Docker network.
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Deploy File Browser Quantum configuration
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ stack_root }}/filebrowser/config.yaml"
+    owner: root
+    group: '1000'
+    mode: '0640'
+  vars:
+    filebrowser_proxy_subnets: >-
+      {{ filebrowser_proxy_network_info.network.IPAM.Config | default([], true)
+         | selectattr('Subnet', 'defined') | map(attribute='Subnet') | list }}
+  register: filebrowser_config
+
+- name: Deploy File Browser Quantum Compose
+  ansible.builtin.template:
+    src: filebrowser.yml.j2
+    dest: "{{ stack_root }}/filebrowser/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0600'
+  diff: false
+  no_log: true

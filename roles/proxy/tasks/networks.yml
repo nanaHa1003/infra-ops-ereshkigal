@@ -9,4 +9,5 @@
     force: false
   loop: >-
     {{ ['homelab_backend', 'socket_net'] +
-       (['gopeed_auth'] if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') else []) }}
+       (['gopeed_auth'] if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') else []) +
+       (['filebrowser_proxy'] if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) else []) }}

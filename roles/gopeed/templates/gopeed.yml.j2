@@ -14,7 +14,7 @@ services:
     volumes:
       - ./config.json:/app/config.json:ro,Z
       - {{ storage_root }}/gopeed/storage:/app/storage:Z
-      - {{ storage_root }}/gopeed/downloads:/app/Downloads:Z
+      - {{ storage_root }}/gopeed/downloads:/app/Downloads:{{ 'z' if 'filebrowser' in (enabled_services | default([])) else 'Z' }}
 
 networks:
   backend:

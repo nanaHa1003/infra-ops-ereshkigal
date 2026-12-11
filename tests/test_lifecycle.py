@@ -15,7 +15,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTIVE = ("proxy", "auth", "wordpress", "pinchflat", "immich", "mealie", "homepage", "n8n", "gopeed")
+ACTIVE = ("proxy", "auth", "wordpress", "pinchflat", "immich", "mealie", "homepage", "n8n", "gopeed", "filebrowser")
 
 
 def read_yaml(path):
@@ -36,6 +36,7 @@ def read_yaml(path):
 def render(value, context):
     env = Environment(undefined=StrictUndefined)
     env.filters["bool"] = to_bool
+    env.filters["to_json"] = json.dumps
     return env.from_string(str(value)).render(context)
 
 
@@ -102,6 +103,55 @@ class LifecycleContracts(unittest.TestCase):
         self.assertNotIn("password", config)
         self.assertEqual(config["apiToken"], "")
         self.assertEqual(config["whiteDownloadDirs"], [config["downloadConfig"]["downloadDir"]])
+
+    def test_filebrowser_shares_only_gopeed_downloads_and_scopes_personal_files(self):
+        context = read_yaml("roles/gopeed/defaults/main.yml") | read_yaml("roles/filebrowser/defaults/main.yml")
+        context.update({
+            "storage_root": "/mnt/storage",
+            "timezone": "UTC",
+            "proxy_public_domain": "example.test",
+            "enabled_services": ["gopeed", "filebrowser"],
+            "proxy_caddy_ipv4_address": "172.23.0.14",
+            "filebrowser_proxy_subnets": ["172.31.19.0/24", "fd00:42::/64"],
+            "vault_secrets": {"filebrowser": {"oidc_client_id": "client", "oidc_client_secret": "test$secret"}},
+        })
+        templates = ROOT / "roles/filebrowser/templates"
+        compose = yaml.safe_load(render((templates / "filebrowser.yml.j2").read_text(), context))
+        service = compose["services"]["filebrowser"]
+        self.assertNotIn("ports", service)
+        self.assertEqual(service["environment"]["FILEBROWSER_OIDC_CLIENT_SECRET"], "test$$secret")
+        self.assertEqual(service["networks"], ["filebrowser_proxy"])
+        self.assertEqual(compose["networks"]["filebrowser_proxy"], {"name": "filebrowser_proxy", "external": True})
+        proxy_template = ROOT / "roles/proxy/templates/proxy.yml.j2"
+        proxy = yaml.safe_load(render(proxy_template.read_text(), {
+            **context, "stack_root": "/opt/stack", "proxy_caddy_image": "example/caddy:test",
+        }))
+        self.assertEqual(proxy["services"]["caddy"]["networks"]["filebrowser_proxy"], {})
+        self.assertEqual(proxy["networks"]["filebrowser_proxy"], compose["networks"]["filebrowser_proxy"])
+        shared_path = "/mnt/storage/gopeed/downloads"
+        self.assertEqual(
+            [volume for volume in service["volumes"] if "/gopeed/" in volume],
+            [f"{shared_path}:/srv/downloads:z"],
+        )
+        gopeed_template = ROOT / "roles/gopeed/templates/gopeed.yml.j2"
+        gopeed = yaml.safe_load(render(gopeed_template.read_text(), context))["services"]["gopeed"]
+        self.assertIn(f"{shared_path}:/app/Downloads:z", gopeed["volumes"])
+
+        context["filebrowser_oidc_issuer_url"] = render(context["filebrowser_oidc_issuer_url"], context)
+        config = yaml.safe_load(render((templates / "config.yml.j2").read_text(), context))
+        self.assertEqual(config["http"]["trustedProxies"], context["filebrowser_proxy_subnets"])
+        self.assertIn(f"http://localhost:{config['http']['port']}/health", service["healthcheck"]["test"])
+        sources = {source["name"]: source["config"] for source in config["server"]["sources"]}
+        self.assertEqual(set(sources), {"My Files", "Gopeed Downloads"})
+        self.assertTrue(sources["My Files"]["defaultEnabled"])
+        self.assertTrue(sources["My Files"]["createUserDir"])
+        self.assertTrue(sources["Gopeed Downloads"]["defaultEnabled"])
+        self.assertFalse(sources["Gopeed Downloads"]["defaultPermissions"]["delete"])
+        self.assertTrue(all(source["private"] for source in sources.values()))
+        methods = config["auth"]["methods"]
+        self.assertFalse(methods["password"]["enabled"])
+        self.assertEqual(methods["oidc"]["issuerUrl"], "https://auth.example.test/application/o/filebrowser/")
+        self.assertIn(methods["oidc"]["adminGroup"], methods["oidc"]["userGroups"])
 
     def test_caddy_attaches_to_the_outpost_network_with_or_without_a_fixed_ip(self):
         source = (ROOT / "roles/proxy/templates/proxy.yml.j2").read_text()

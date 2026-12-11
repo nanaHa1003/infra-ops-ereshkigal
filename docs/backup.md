@@ -70,6 +70,7 @@ The host inventory is the authoritative allowlist. Configured source paths:
 | Mealie | `/mnt/storage/mealie/data/mealie.db`, custom prompts, Compose |
 | Pinchflat | `/mnt/storage/pinchflat/config/db/pinchflat.db`, extras including cookies, Compose |
 | Homepage | persisted config, Compose |
+| File Browser Quantum | SQLite and Compose in the database jobs, with personal files in the `rustfs_files` job |
 | Proxy/DDNS | proxy and socket proxy Compose manifests, Caddyfile/data/config, deSEC update script, Cloudflare DDNS Compose |
 
 PostgreSQL dumps use each running database container's matching `pg_dump`, custom archive format and no ownership/ACL commands.

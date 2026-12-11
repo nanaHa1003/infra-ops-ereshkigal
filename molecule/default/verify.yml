@@ -48,6 +48,7 @@
         - homepage
         - n8n
         - gopeed
+        - filebrowser
       loop_control:
         loop_var: service
 
@@ -67,6 +68,8 @@
         - immich/docker-compose.yml
         - mealie/docker-compose.yml
         - n8n/docker-compose.yml
+
+        - filebrowser/docker-compose.yml
 
     # --- Content correctness checks ---
 

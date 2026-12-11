@@ -24,6 +24,7 @@ enabled_services:
   - homepage
   - n8n
   - gopeed
+  - filebrowser
   - cloudflare_ddns
 
 # Normal deployment reconciles existing images. Opt in to pulling updates.

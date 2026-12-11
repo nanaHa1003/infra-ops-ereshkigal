@@ -36,6 +36,7 @@ def runtime_lock():
 IMAGE_VARIABLES = {
     "proxy": {"caddy": "proxy_caddy_image", "docker-ro": "proxy_socket_proxy_image", "docker-rw": "proxy_socket_proxy_image"},
     "auth": {"postgresql": "auth_postgres_image", "authentik-server": "auth_authentik_image", "authentik-worker": "auth_authentik_image"},
+    "filebrowser": {"filebrowser": "filebrowser_image"},
     "n8n": {"n8n": "n8n_image", "n8n-postgres": "n8n_postgres_image"},
     "immich": {"database": "immich_postgres_image", "redis": "immich_redis_image", "immich-server": "immich_server_image", "immich-machine-learning": "immich_ml_image"},
     "wordpress": {"wordpress": "wordpress_image", "mariadb": "wordpress_mariadb_image"},
