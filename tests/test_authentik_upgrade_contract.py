@@ -1,4 +1,4 @@
-"""Contracts for the Authentik 2026.8 upgrade and trusted proxy setup."""
+"""Contracts for Authentik image selection and trusted proxy setup."""
 
 from ipaddress import ip_interface, ip_network
 from pathlib import Path
@@ -26,9 +26,16 @@ class AuthentikUpgradeContract(unittest.TestCase):
         cls.auth_defaults = read_yaml("roles/auth/defaults/main.yml")
         cls.proxy_defaults = read_yaml("roles/proxy/defaults/main.yml")
 
-    def test_authentik_server_image_is_versioned(self):
-        image = self.auth_defaults["auth_authentik_image"]
-        self.assertRegex(image, r"^ghcr\.io/goauthentik/server:\d{4}\.\d+\.\d+$")
+    def test_authentik_server_and_worker_use_configured_image(self):
+        image = "registry.example.test/authentik/server@sha256:" + "a" * 64
+        services = render("roles/auth/templates/auth.yml.j2", {
+            **self.auth_defaults,
+            "storage_root": "/test/storage",
+            "vault_secrets": read_yaml("inventory/group_vars/all/vault.ci.yml")["vault_secrets"],
+            "auth_authentik_image": image,
+        })["services"]
+        self.assertEqual(services["authentik-server"]["image"], image)
+        self.assertEqual(services["authentik-worker"]["image"], image)
 
     def test_proxy_uses_the_host_pinned_address(self):
         self.assertTrue(self.host.get("proxy_caddy_ipv4_address"),

@@ -16,6 +16,9 @@ services:
 {% if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') %}
       gopeed_auth: {}
 {% endif %}
+{% if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) %}
+      filebrowser_proxy: {}
+{% endif %}
     ports:
       - "80:80"
       - "443:443"
@@ -33,5 +36,10 @@ networks:
 {% if 'gopeed' in (enabled_services | default([])) and proxy_public_domain | default('') %}
   gopeed_auth:
     name: gopeed_auth
+    external: true
+{% endif %}
+{% if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) %}
+  filebrowser_proxy:
+    name: filebrowser_proxy
     external: true
 {% endif %}

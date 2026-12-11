@@ -110,6 +110,15 @@ down.{{ proxy_public_domain }} {
 }
 
 {% endif %}
+{% if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) %}
+files.{{ proxy_public_domain }} {
+    import public_tls
+    reverse_proxy http://filebrowser:8080 {
+        header_up X-Forwarded-For {client_ip}
+    }
+}
+{% endif %}
+
 blog.{{ proxy_public_domain }} {
     import public_tls
     root * /apps/wordpress

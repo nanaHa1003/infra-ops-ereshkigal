@@ -6,6 +6,12 @@
   tasks:
     # Stop existing stacks, including services omitted from enabled_services.
 
+    - name: Stop File Browser Quantum stack
+      ansible.builtin.import_role:
+        name: filebrowser
+        tasks_from: down.yml
+      tags: [filebrowser]
+
     - name: Stop Gopeed stack
       ansible.builtin.import_role:
         name: gopeed

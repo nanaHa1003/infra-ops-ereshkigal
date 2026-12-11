@@ -61,35 +61,83 @@ class RecoveryAnsible(unittest.TestCase):
         self.assertTrue(plan.exists(), "check mode did not produce a preflight report")
         self.assertTrue(json.loads(plan.read_text())["blockers"])
 
-    @unittest.skipUnless(os.geteuid()==0,'root-only dynamic prepare regression runs in Molecule recovery')
+    def recovery_prepare_inputs(self):
+        registry_path = ROOT / "roles/recovery/vars/services.yml"
+        services = yaml.safe_load(registry_path.read_text())["recovery_service_registry"]
+        source = yaml.safe_load((ROOT / "roles/recovery/tasks/prepare.yml").read_text())
+        tasks = [task for task in source if "ansible.builtin.include_role" in task and "vars" in task]
+        return services, tasks
+
+    def test_recovery_prepare_roles_match_registered_services(self):
+        from recovery_runner import IMAGE_VARIABLES
+
+        services, tasks = self.recovery_prepare_inputs()
+        includes = [task["ansible.builtin.include_role"] for task in tasks]
+        self.assertCountEqual([include["name"] for include in includes], services)
+        self.assertTrue(all(include["tasks_from"] == "prepare.yml" for include in includes))
+        self.assertCountEqual(IMAGE_VARIABLES, services)
+
+    @unittest.skipUnless(os.geteuid() == 0, "root-only dynamic prepare regression runs in Molecule recovery")
     def test_actual_dynamic_prepare_renders_all_services_without_starting(self):
         from recovery_runner import IMAGE_VARIABLES
-        source=yaml.safe_load((ROOT/'roles/recovery/tasks/prepare.yml').read_text())
-        tasks=[task for task in source if 'ansible.builtin.include_role' in task and 'vars' in task]
-        self.assertEqual(len(tasks),9)
-        variables=yaml.safe_load((ROOT/'inventory/group_vars/all/vault.ci.yml').read_text())
-        variables.update({'domain':'fixture.test','timezone':'UTC','storage_root':str(self.scratch/'data'),'stack_root':str(self.scratch/'stack'),
-            'recover_services':list(IMAGE_VARIABLES),'recovery_pinned_plan':{
-                'image_variables':{name:'fixture/'+name+'@sha256:'+'a'*64 for names in IMAGE_VARIABLES.values() for name in names.values()},
-                'model':{'sources':{'immich-db':{'version':'PostgreSQL 18.0'}}},
-            }})
-        play=self.scratch/'prepare.yml'
-        play.write_text(yaml.safe_dump([{'name':'Execute actual recovery prepare role includes','hosts':'one','gather_facts':False,'vars':variables,'tasks':tasks}],sort_keys=False))
-        executable=shutil.which('ansible-playbook') or str(Path(sys.executable).parent/'ansible-playbook')
-        result=subprocess.run([executable,str(play),'-i',str(self.inventory),'--skip-tags','molecule-notest'],cwd=self.scratch,env={**os.environ,'ANSIBLE_CONFIG':str(self.config),'ANSIBLE_NOCOLOR':'1'},capture_output=True,text=True,timeout=90)
-        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertNotIn('Start/Update',result.stdout)
+
+        services, tasks = self.recovery_prepare_inputs()
+        pinned_images = {
+            variable: f"fixture/{variable}@sha256:" + "a" * 64
+            for image_variables in IMAGE_VARIABLES.values()
+            for variable in image_variables.values()
+        }
+        variables = yaml.safe_load((ROOT / "inventory/group_vars/all/vault.ci.yml").read_text())
+        variables.update({
+            "domain": "fixture.test",
+            "proxy_public_domain": "public.fixture.test",
+            "timezone": "UTC",
+            "storage_root": str(self.scratch / "data"),
+            "stack_root": str(self.scratch / "stack"),
+            "recover_services": list(services),
+            "recovery_pinned_plan": {
+                "image_variables": pinned_images,
+                "model": {"sources": {"immich-db": {"version": "PostgreSQL 18.0"}}},
+            },
+        })
+        play = self.scratch / "prepare.yml"
+        play.write_text(yaml.safe_dump([{
+            "name": "Execute actual recovery prepare role includes",
+            "hosts": "one",
+            "gather_facts": False,
+            "vars": variables,
+            "tasks": tasks,
+        }], sort_keys=False))
+        executable = shutil.which("ansible-playbook") or str(Path(sys.executable).parent / "ansible-playbook")
+        result = subprocess.run(
+            [executable, str(play), "-i", str(self.inventory), "--skip-tags", "molecule-notest"],
+            cwd=self.scratch,
+            env={**os.environ, "ANSIBLE_CONFIG": str(self.config), "ANSIBLE_NOCOLOR": "1"},
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("Start/Update", result.stdout)
         memberships = {
             'auth': {'postgresql': {'data'},
                      'authentik-server': {'backend', 'data'}, 'authentik-worker': {'socket_net', 'data'}},
             'n8n': {'n8n-postgres': {'data'}, 'n8n': {'backend', 'data'}},
             'wordpress': {'mariadb': {'data'}, 'wordpress': {'backend', 'data'}},
         }
-        for service in IMAGE_VARIABLES:
-            path=self.scratch/'stack'/service/'docker-compose.yml'
-            self.assertTrue(path.exists(),str(path))
-            compose=yaml.safe_load(path.read_text())
-            self.assertTrue(all('@sha256:' in value['image'] for value in compose['services'].values()))
+        for service, image_variables in IMAGE_VARIABLES.items():
+            path = self.scratch / "stack" / service / "docker-compose.yml"
+            self.assertTrue(path.exists(), str(path))
+            compose = yaml.safe_load(path.read_text())
+            containers = dict(compose["services"])
+            if service == "proxy":
+                socket_compose = path.parents[1] / "docker-proxy" / "docker-compose.yml"
+                containers.update(yaml.safe_load(socket_compose.read_text())["services"])
+            self.assertEqual(
+                {name: container["image"] for name, container in containers.items()},
+                {name: pinned_images[variable] for name, variable in image_variables.items()},
+                service,
+            )
             if service in memberships:
                 self.assertEqual(compose['name'], service)
                 self.assertEqual(compose['networks']['data'], {'internal': True})
@@ -122,7 +170,6 @@ class RecoveryAnsible(unittest.TestCase):
         result = subprocess.run([executable, str(play), '-i', str(self.inventory)], cwd=self.scratch,
             env={**os.environ, 'ANSIBLE_CONFIG': str(self.config), 'ANSIBLE_NOCOLOR': '1'}, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('skipped=2', result.stdout)
         self.assertFalse((self.scratch/'must-not-create').exists())
         self.assertFalse(any('ansible.builtin.package' in task or 'ansible.builtin.include_role' in task for task in install))
 

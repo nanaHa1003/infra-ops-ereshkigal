@@ -1,0 +1,26 @@
+name: filebrowser
+
+services:
+  filebrowser:
+    image: {{ filebrowser_image }}
+    user: "1000:1000"
+    restart: unless-stopped
+    environment:
+      TZ: {{ timezone | to_json }}
+      FILEBROWSER_CONFIG: /home/filebrowser/config.yaml
+      FILEBROWSER_OIDC_CLIENT_ID: {{ vault_secrets.filebrowser.oidc_client_id | replace('$', '$$') | to_json }}
+      FILEBROWSER_OIDC_CLIENT_SECRET: {{ vault_secrets.filebrowser.oidc_client_secret | replace('$', '$$') | to_json }}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    networks:
+      - filebrowser_proxy
+    volumes:
+      - ./config.yaml:/home/filebrowser/config.yaml:ro,Z
+      - {{ storage_root }}/filebrowser/data:/home/filebrowser/data:Z
+      - {{ storage_root }}/filebrowser/users:/srv/personal:Z
+      - {{ storage_root }}/gopeed/downloads:/srv/downloads:z
+
+networks:
+  filebrowser_proxy:
+    name: filebrowser_proxy
+    external: true

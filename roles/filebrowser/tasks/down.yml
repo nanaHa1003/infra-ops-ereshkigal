@@ -1,0 +1,12 @@
+---
+- name: Check if the File Browser Quantum stack exists before stopping
+  ansible.builtin.stat:
+    path: "{{ stack_root }}/filebrowser/docker-compose.yml"
+  register: filebrowser_compose_file
+
+- name: Shut down File Browser Quantum stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/filebrowser"
+    state: absent
+    remove_volumes: false
+  when: filebrowser_compose_file.stat.exists

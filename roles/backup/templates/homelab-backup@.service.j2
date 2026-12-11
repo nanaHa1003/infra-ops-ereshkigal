@@ -20,4 +20,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths={{ backup_state_root }}{% for job in backup_jobs.values() %}{% for source in job.sources %}{% if source.kind == 'sqlite' %} {{ source.path | dirname | to_json }}{% endif %}{% endfor %}{% endfor %}
+ReadWritePaths={{ backup_state_root }}{% for job in backup_jobs.values() %}{% for source in job.sources %}{% if source.kind == 'sqlite' %} {{ (('-' if source.optional | default(false) else '') ~ (source.path | dirname)) | to_json }}{% endif %}{% endfor %}{% endfor %}

@@ -35,6 +35,9 @@ vault_secrets:
     postgres_user: "n8n"
     postgres_db: "n8n"
     postgres_password: "ci-n8n-pass"
+  filebrowser:
+    oidc_client_id: ci-filebrowser-client
+    oidc_client_secret: ci-filebrowser-secret
   aria2:
     rpc_secret: "ci-rpc-secret"
   pinchflat:

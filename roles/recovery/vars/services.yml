@@ -270,6 +270,29 @@ recovery_service_registry:
         layout: reference
         required: true
     storage_prefix: homepage
+  filebrowser:
+    sources:
+      filebrowser-db:
+        kind: sqlite
+        target: filebrowser/data/database.sqlite
+        layout: file
+        owner: 1000
+        group: 1000
+        mode: '0600'
+        required: true
+      filebrowser-users:
+        kind: files
+        target: filebrowser/users
+        layout: directory
+        owner: 1000
+        group: 1000
+        mode: '0600'
+        required: true
+      filebrowser-compose:
+        kind: files
+        layout: reference
+        required: true
+    storage_prefix: filebrowser
   n8n:
     sources:
       n8n-db:

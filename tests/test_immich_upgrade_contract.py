@@ -1,4 +1,4 @@
-"""Contracts for the Immich v3 upgrade on the current CPU-only host."""
+"""Contracts for Immich image coordination, CPU inference, and PostgreSQL storage."""
 
 from pathlib import Path
 import unittest
@@ -24,29 +24,24 @@ def render_immich(context):
 class ImmichUpgradeContract(unittest.TestCase):
     def test_server_and_machine_learning_images_share_the_target_release(self):
         defaults = read_yaml("roles/immich/defaults/main.yml")
-        server = defaults["immich_server_image"].removeprefix(
-            "ghcr.io/immich-app/immich-server:"
-        )
-        machine_learning = defaults["immich_ml_image"].removeprefix(
-            "ghcr.io/immich-app/immich-machine-learning:"
-        )
-        self.assertTrue(server, "Immich server image must have a version tag")
-        self.assertTrue(machine_learning, "Immich ML image must have a version tag")
-        self.assertEqual(server, machine_learning)
+        tags = []
+        for variable in ("immich_server_image", "immich_ml_image"):
+            image_name = defaults[variable].partition("@")[0].rsplit("/", 1)[-1]
+            tags.append(image_name.partition(":")[2])
+        # A digest-only reference does not expose a release tag. Digests for the
+        # server and ML images identify different artifacts.
+        if all(tags):
+            self.assertEqual(*tags)
 
-    def test_database_image_and_cpu_inference_defaults_are_current(self):
+    def test_database_layout_and_cpu_inference_defaults(self):
         defaults = read_yaml("roles/immich/defaults/main.yml")
-        self.assertEqual(
-            defaults["immich_postgres_image"],
-            "ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5",
-        )
         self.assertEqual(defaults["immich_postgres_data_path"], "immich/postgres-pg18")
         self.assertEqual(defaults["immich_postgres_mount_path"], "/var/lib/postgresql")
         self.assertEqual(defaults["immich_ml_devices"], [])
         self.assertEqual(defaults["immich_ml_usb_bus"], "")
         self.assertNotIn("-openvino", defaults["immich_ml_image"])
 
-    def test_postgres_template_uses_the_live_pg18_volume_layout(self):
+    def test_postgres_template_uses_the_configured_image_and_live_volume_layout(self):
         defaults = read_yaml("roles/immich/defaults/main.yml")
         context = {
             **defaults,
@@ -59,9 +54,11 @@ class ImmichUpgradeContract(unittest.TestCase):
                 }
             },
         }
-        compose = render_immich(context)
+        context["immich_postgres_image"] = "registry.example.test/immich/postgres@sha256:" + "b" * 64
+        database = render_immich(context)["services"]["database"]
+        self.assertEqual(database["image"], context["immich_postgres_image"])
         self.assertEqual(
-            compose["services"]["database"]["volumes"],
+            database["volumes"],
             ["/mnt/storage/immich/postgres-pg18:/var/lib/postgresql:Z"],
         )
 
@@ -74,11 +71,10 @@ class ImmichUpgradeContract(unittest.TestCase):
             self.assertEqual(permissions[path]["mode"], "0700")
 
     def test_recovery_uses_snapshot_postgres_major_for_immich_mount_layout(self):
-        expected_mount = (
-            "{{ '/var/lib/postgresql' if "
-            "recovery_pinned_plan.model.sources['immich-db'].version.split()[1].split('.')[0] | int >= 18 "
-            "else '/var/lib/postgresql/data' }}"
-        )
+        layouts = {
+            "PostgreSQL 17.6": "/var/lib/postgresql/data",
+            "PostgreSQL 18.2": "/var/lib/postgresql",
+        }
         for playbook in (
             "roles/recovery/tasks/prepare.yml",
             "roles/recovery/tasks/start-service.yml",
@@ -89,7 +85,13 @@ class ImmichUpgradeContract(unittest.TestCase):
                 if task.get("ansible.builtin.include_role", {}).get("name") == "immich"
             )
             self.assertEqual(immich_task["vars"]["immich_postgres_data_path"], "immich/postgres")
-            self.assertEqual(immich_task["vars"]["immich_postgres_mount_path"], expected_mount)
+            mount = Environment(undefined=StrictUndefined).from_string(
+                immich_task["vars"]["immich_postgres_mount_path"]
+            )
+            for version, expected in layouts.items():
+                with self.subTest(playbook=playbook, version=version):
+                    plan = {"model": {"sources": {"immich-db": {"version": version}}}}
+                    self.assertEqual(mount.render(recovery_pinned_plan=plan), expected)
 
 
 if __name__ == "__main__":

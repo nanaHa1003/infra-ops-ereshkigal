@@ -58,6 +58,7 @@ see [parallel Caddy domains](docs/caddy-domain-migration.md).
 │   ├── mealie/          # Mealie recipe manager + AI prompts
 │   ├── homepage/        # Homepage dashboard
 │   ├── n8n/             # n8n automation + PostgreSQL
+│   ├── filebrowser/    # File Browser Quantum
 │   ├── gopeed/          # Gopeed downloader
 │   └── aria2/           # Retired downloader, retained for recovery
 │
@@ -101,6 +102,7 @@ roles/<name>/
 | Mealie recipes | `mealie` | `cook.ereshkigal.dedyn.io` |
 | Homepage dashboard | `homepage` | `www.ereshkigal.cc` |
 | n8n automation | `n8n` | `auto.ereshkigal.dedyn.io` |
+| File Browser Quantum | `filebrowser` | `files.ereshkigal.cc` |
 | Gopeed downloads | `gopeed` | `down.ereshkigal.cc` |
 
 ---

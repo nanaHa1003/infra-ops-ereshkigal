@@ -1,0 +1,6 @@
+---
+- name: Prepare File Browser Quantum deployment
+  ansible.builtin.import_tasks: prepare.yml
+
+- name: Start File Browser Quantum deployment
+  ansible.builtin.import_tasks: start.yml
