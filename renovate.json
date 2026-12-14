@@ -3,11 +3,8 @@
   "extends": [
     "config:recommended"
   ],
-  "prConcurrentLimit": 3,
-  "minimumReleaseAge": "5 days",
-  "schedule": [
-    "every weekend"
-  ],
+  "prConcurrentLimit": 5,
+  "minimumReleaseAge": "2 days",
   "packageRules": [
     {
       "description": "Keep application minor, patch and digest updates independent for deployment review",
