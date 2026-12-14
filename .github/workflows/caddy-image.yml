@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.15.2'
+          python-version: '3.15.3'
       - run: pip install Jinja2 PyYAML
       - uses: docker/setup-buildx-action@v4
       - name: Build native test image
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.15.2'
+          python-version: '3.15.3'
       - run: pip install Jinja2 PyYAML
       - uses: docker/login-action@v4
         with:
