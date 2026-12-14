@@ -6,7 +6,7 @@ from backup_common import BackupError, checked_path, safe_id
 from recovery_databases import _docker, stop_recovery_databases
 from recovery_state import advance_service, save_state
 
-ORDER=['auth','wordpress','pinchflat','immich','mealie','homepage','n8n','aria2','proxy','filebrowser']
+ORDER=['auth','wordpress','pinchflat','immich','mealie','homepage','aria2','proxy','filebrowser']
 DEPENDENCIES={'proxy':{'auth','homepage'},'homepage':{'auth','proxy'},'filebrowser':{'auth','proxy'}}
 
 
@@ -56,7 +56,6 @@ $ready=true;
 
 APP_PROBES = {
  'filebrowser': ['curl','-fsS','http://localhost:8080/health'],
- 'n8n': ['node','-e',"fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"],
  'homepage': ['node','-e',"fetch('http://127.0.0.1:3000/api/healthcheck').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"],
  'authentik-server': ['python','-c',"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/-/health/ready/',timeout=10).close()"],
  'authentik-worker': ['ak','healthcheck'],

@@ -6,6 +6,12 @@
   tasks:
     # Stop existing stacks, including services omitted from enabled_services.
 
+    - name: Stop Windmill stack
+      ansible.builtin.import_role:
+        name: windmill
+        tasks_from: down.yml
+      tags: [windmill]
+
     - name: Stop File Browser Quantum stack
       ansible.builtin.import_role:
         name: filebrowser
@@ -23,12 +29,6 @@
         name: aria2
         tasks_from: down.yml
       tags: [aria2]
-
-    - name: Stop n8n stack
-      ansible.builtin.import_role:
-        name: n8n
-        tasks_from: down.yml
-      tags: [n8n]
 
     - name: Stop homepage stack
       ansible.builtin.import_role:

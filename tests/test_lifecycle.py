@@ -409,9 +409,9 @@ class AnsibleSelection(unittest.TestCase):
         self.assertRegex(result.stdout, r"changed=0\s")
 
     def test_tagged_deploy_selects_the_service_without_other_stacks(self):
-        result = self.run_playbook("site.yml", "--list-tasks", "--tags", "n8n")
+        result = self.run_playbook("site.yml", "--list-tasks", "--tags", "homepage")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Start/Update n8n", result.stdout)
+        self.assertIn("Start/Update Homepage", result.stdout)
         self.assertNotIn("Start/Update Caddy", result.stdout)
         self.assertNotIn("Start/Update Authentik", result.stdout)
 
@@ -423,7 +423,7 @@ class AnsibleSelection(unittest.TestCase):
         self.assertNotIn("Deploy ", result.stdout)
 
     def test_disabled_service_is_skipped_even_when_tagged(self):
-        result = self.run_playbook("site.yml", "--check", "--tags", "n8n", enabled=[])
+        result = self.run_playbook("site.yml", "--check", "--tags", "homepage", enabled=[])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("skipping: [localhost]", result.stdout)
         self.assertRegex(result.stdout, r"changed=0\s")

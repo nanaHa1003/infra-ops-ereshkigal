@@ -13,7 +13,7 @@ from backup_common import BackupError, checked_path, safe_id
 from recovery_files import build_mappings, _artifact_path
 from recovery_state import PHASES, advance_service, save_state
 
-DB_IMAGES = {"auth": "auth_postgres_image", "n8n": "n8n_postgres_image", "immich": "immich_postgres_image", "wordpress": "wordpress_mariadb_image"}
+DB_IMAGES = {"auth": "auth_postgres_image", "immich": "immich_postgres_image", "wordpress": "wordpress_mariadb_image"}
 PRELOADS = {"vchord.so", "vectors.so", "pg_stat_statements", "auto_explain"}
 
 
@@ -43,8 +43,6 @@ def literal(value):
 def _credentials(service, target):
     values = target["secrets"]
     if service == "auth": return "authentik", "authentik", values["authentik"]["pgpass"]
-    if service == "n8n":
-        row = values["n8n"]; return row["postgres_user"], row["postgres_db"], row["postgres_password"]
     if service == "immich":
         row = values["immich"]; return row["db_username"], row["db_database_name"], row["db_password"]
     if service == "wordpress":

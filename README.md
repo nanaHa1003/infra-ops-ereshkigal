@@ -57,7 +57,6 @@ see [parallel Caddy domains](docs/caddy-domain-migration.md).
 │   ├── immich/          # Immich + CPU ML + PostgreSQL + Valkey
 │   ├── mealie/          # Mealie recipe manager + AI prompts
 │   ├── homepage/        # Homepage dashboard
-│   ├── n8n/             # n8n automation + PostgreSQL
 │   ├── filebrowser/    # File Browser Quantum
 │   ├── gopeed/          # Gopeed downloader
 │   └── aria2/           # Retired downloader, retained for recovery
@@ -101,7 +100,7 @@ roles/<name>/
 | Immich photos | `immich` | `photo.ereshkigal.dedyn.io` |
 | Mealie recipes | `mealie` | `cook.ereshkigal.dedyn.io` |
 | Homepage dashboard | `homepage` | `www.ereshkigal.cc` |
-| n8n automation | `n8n` | `auto.ereshkigal.dedyn.io` |
+| [Windmill](docs/windmill.md) | windmill | `auto.ereshkigal.cc` |
 | File Browser Quantum | `filebrowser` | `files.ereshkigal.cc` |
 | Gopeed downloads | `gopeed` | `down.ereshkigal.cc` |
 
@@ -160,14 +159,13 @@ ansible-playbook site.yml --ask-become-pass -e "force_restart=true" --tags <role
 
 Every selected stack is reconciled on each deployment, including when its
 templates are unchanged. `force_restart=true` forces container recreation;
-the per-role overrides such as `n8n_force_restart=true` also remain available.
+the per-role overrides such as `mealie_force_restart=true` also remain available.
 Use JSON extra-vars when passing booleans: `-e '{"force_restart": true}'`.
 
 Normal deployment pulls only missing images. To deliberately pull updated
 images, use `-e '{"pull_images": true}'`, optionally with `--tags <role>`.
 Review database major-version changes and complete backups/migration before
-deploying updated images. In particular, PostgreSQL 16 data cannot be upgraded
-to 18 simply by changing n8n's image and volume mount; migrate it separately.
+deploying updated images.
 
 `inventory/group_vars/homelab/vars.yml` controls `enabled_services`. Removing
 an entry skips future deployment; it does not stop an existing service. Web
@@ -207,7 +205,7 @@ management (already installed on the current host).
 Caddy is recreated when its Caddyfile changes so it reads the new bind-mounted
 file, even when the image and Compose definition are unchanged.
 
-Authentik, n8n and WordPress each use a Compose-managed internal data network.
+Authentik and WordPress each use a Compose-managed internal data network.
 Their databases attach only to their respective stack's data network.
 Caddy still reaches the application frontends through `homelab_backend`, and
 the Authentik worker keeps its outbound access through `socket_net`.
@@ -262,7 +260,6 @@ vault_secrets:
                    oidc_provider_name, oidc_configuration_url,
                    oidc_client_id, oidc_client_secret,
                    oidc_user_group, oidc_admin_group }
-  n8n:           { postgres_user, postgres_db, postgres_password }
   aria2:         { rpc_secret } # Legacy recovery
   pinchflat:     { username, password }
 ```
@@ -321,7 +318,6 @@ python -m unittest discover -s tests -v  # Lifecycle/security regression checks
 | All compose files land in correct paths | `verify` checks each `docker-compose.yml` |
 | Homepage `PUID=1000` (not `GUID`) | `verify` greps rendered file |
 | Mealie `OPENAI_MODEL` env var present | `verify` greps rendered file |
-| n8n image is pinned to a version tag | `verify` greps rendered file |
 | Authentik worker has Docker socket mount | `verify` greps rendered file |
 | Immich connected to `homelab_backend` | `verify` greps rendered file |
 | Rendered secret files are root-only | `verify` checks permissions and owner |
@@ -353,8 +349,8 @@ and mode. UIDs are aligned to match container process UIDs:
 |---|---|
 | 0 | Caddy, Immich library |
 | 70 | Authentik PostgreSQL |
-| 999 | MariaDB, n8n PostgreSQL, Immich PostgreSQL, Redis |
-| 1000 | Most application data (Mealie, Homepage, n8n, Aria2, WordPress) |
+| 999 | MariaDB, Immich PostgreSQL, Redis |
+| 1000 | Most application data (Mealie, Homepage, Aria2, WordPress) |
 
 ---
 

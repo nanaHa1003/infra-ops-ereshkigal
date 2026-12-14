@@ -6,7 +6,7 @@ Use an empty, disposable Fedora43 x86_64 VM, dedicated mounted test disk, enforc
 SELinux, SSH/sudo and no production network/DNS/B2 credentials. The controller
 must use only synthetic Vault fields and `.example` domains.
 
-1. Export the synthetic Authentik/n8n/Immich/MariaDB/SQLite fixtures to a **local**
+1. Export the synthetic Authentik/Immich/MariaDB/SQLite fixtures to a **local**
    Restic repository using the same helpers as the real engine matrix. Capture
    image digests/versions/schema metadata. Remove all source containers and source
    data. Do v1 (explicit legacy profile) and v2 runs separately.

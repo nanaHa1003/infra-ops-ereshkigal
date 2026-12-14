@@ -39,7 +39,7 @@ provisioner:
         # Minimal variable set for testing — no real secrets needed
         domain: "test.example.com"
         proxy_public_domain: "public.example.com"
-        enabled_services: [proxy, auth, gopeed, filebrowser]
+        enabled_services: [proxy, auth, gopeed, filebrowser, windmill]
         timezone: "UTC"
         stack_root: "/opt/stack"
         storage_root: "/mnt/storage"
@@ -100,14 +100,6 @@ provisioner:
             owner: 1000
             group: 1000
             mode: "0755"
-          - path: "n8n/data"
-            owner: 1000
-            group: 1000
-            mode: "0755"
-          - path: "n8n/postgres"
-            owner: 999
-            group: 999
-            mode: "0700"
         # Stub vault_secrets — fake values sufficient for template rendering
         vault_secrets:
           cloudflare:
@@ -137,13 +129,11 @@ provisioner:
             oidc_client_secret: "test"
             oidc_user_group: "mealie-users"
             oidc_admin_group: "mealie-admins"
+          windmill:
+            postgres_password: test-windmill-password-not-secret
           filebrowser:
             oidc_client_id: test-client
             oidc_client_secret: test-secret
-          n8n:
-            postgres_user: "n8n"
-            postgres_password: "test"
-            postgres_db: "n8n"
           pinchflat:
             username: "test-user"
             password: "test-pass"

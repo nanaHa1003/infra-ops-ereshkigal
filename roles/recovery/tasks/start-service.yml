@@ -63,14 +63,6 @@
   vars:
     filebrowser_image: '{{ recovery_pinned_plan.image_variables.filebrowser_image }}'
   when: recovery_activation_service == 'filebrowser'
-- name: Start pinned n8n service
-  ansible.builtin.include_role:
-    name: n8n
-    tasks_from: start.yml
-  vars:
-    n8n_image: '{{ recovery_pinned_plan.image_variables.n8n_image }}'
-    n8n_postgres_image: '{{ recovery_pinned_plan.image_variables.n8n_postgres_image }}'
-  when: recovery_activation_service == 'n8n'
 - name: Start pinned aria2 service
   ansible.builtin.include_role:
     name: aria2

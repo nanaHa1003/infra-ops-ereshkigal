@@ -1,0 +1,77 @@
+name: windmill
+
+x-database-url: &database-url {{ ('postgres://postgres:' ~ (vault_secrets.windmill.postgres_password | urlencode | replace('/', '%2F')) ~ '@db:5432/windmill') | to_json }}
+
+services:
+  db:
+    image: {{ windmill_postgres_image }}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: windmill
+      POSTGRES_PASSWORD: {{ vault_secrets.windmill.postgres_password | replace('$', '$$') | to_json }}
+    volumes:
+      - {{ storage_root }}/windmill/postgres:/var/lib/postgresql:Z
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres", "-d", "windmill"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  windmill-server:
+    image: {{ windmill_image }}
+    restart: unless-stopped
+    environment:
+      MODE: server
+      DATABASE_URL: *database-url
+      BASE_URL: {{ ('https://auto.' ~ proxy_public_domain) | to_json }}
+      TRUSTED_PROXIES: caddy
+      TZ: {{ timezone | to_json }}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+      - windmill_proxy
+    volumes:
+      - worker-logs:/tmp/windmill/logs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/health/status | grep -qE '\"status\"[[:space:]]*:[[:space:]]*\"healthy\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  windmill-worker:
+    image: {{ windmill_image }}
+    restart: unless-stopped
+    privileged: true
+    environment:
+      MODE: worker
+      WORKER_GROUP: default
+      ENABLE_UNSHARE_PID: "true"
+      DATABASE_URL: *database-url
+      BASE_INTERNAL_URL: http://windmill-server:8000
+      TZ: {{ timezone | to_json }}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+      - worker_egress
+    volumes:
+      - worker-cache:/tmp/windmill/cache
+      - worker-logs:/tmp/windmill/logs
+
+networks:
+  data:
+    internal: true
+  worker_egress: {}
+  windmill_proxy:
+    name: windmill_proxy
+    external: true
+
+volumes:
+  worker-cache: {}
+  worker-logs: {}

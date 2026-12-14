@@ -13,7 +13,7 @@ class RecoveryVerification(unittest.TestCase):
     def setUp(self):
         self.module = importlib.import_module('recovery_verify')
 
-    def test_authentik_and_n8n_counts_use_snapshot_baseline(self):
+    def test_counts_use_snapshot_baseline(self):
         self.assertEqual(self.module.compare_counts({'users': 9}, {'users': 9})['status'], 'matched')
         with self.assertRaises(self.module.BackupError): self.module.compare_counts({'users': 9}, {'users': 8})
 
@@ -56,33 +56,12 @@ class RecoveryVerification(unittest.TestCase):
             with self.assertRaisesRegex(self.module.VerificationError, '^database_count_verification_failed$'):
                 self.module.verify_service('auth', {}, target, {})
 
-    def test_n8n_still_checks_decryption_without_a_historical_baseline(self):
-        spec = {'kind': 'postgres', 'database': 'restored', 'source': {}}
-        target = {'registry': {}}
-        state = {}
-        with patch.object(self.module, 'database_spec', return_value=spec), \
-                patch.object(self.module, 'pg_sql', return_value='1'), \
-                patch.object(self.module, 'verify_n8n_credentials', return_value={'status': 'passed', 'count': 1}) as decrypt:
-            result = self.module.verify_service('n8n', {}, target, state)
-        decrypt.assert_called_once_with(spec, target, state)
-        self.assertEqual(result['checks']['credential_decryption'], {'status': 'passed', 'count': 1})
-        self.assertEqual(result['limitations'], ['snapshot_count_baseline_unavailable'])
-
     def test_database_query_failure_identifies_the_check_without_exposing_details(self):
         spec = {'kind': 'postgres', 'database': 'restored', 'source': {}}
         with patch.object(self.module, 'database_spec', return_value=spec), \
                 patch.object(self.module, 'pg_sql', side_effect=self.module.BackupError('sensitive details')):
             with self.assertRaisesRegex(self.module.BackupError, '^database_readability_failed$'):
                 self.module.verify_service('auth', {}, {}, {})
-
-    def test_n8n_wrong_key_fails_without_plaintext_output(self):
-        with patch.object(self.module, '_docker', side_effect=self.module.BackupError('Docker failed')):
-            with self.assertRaisesRegex(self.module.BackupError, 'n8n credential decryption failed'):
-                self.module.check_n8n_cli({'image':'n8n@sha256:'+'a'*64,'name':'recovery-n8n-fixture','network':'recovery-fixture','database':'db','app_user':'app','app_password':'secret','database_host':'db','config_file':'/private/tmp/config','expected_count':1})
-
-    def test_zero_credentials_is_not_applicable(self):
-        with patch.object(self.module, '_docker', side_effect=AssertionError('must not execute CLI')):
-            self.assertEqual(self.module.check_n8n_cli({'expected_count':0})['status'], 'not_applicable')
 
     def test_missing_media_blocks_immich_and_aria2_start(self):
         for service in ('immich','aria2','wordpress','pinchflat','mealie'):
@@ -98,7 +77,7 @@ class RecoveryVerification(unittest.TestCase):
     def test_report_never_copies_raw_model_or_secrets(self):
         with tempfile.TemporaryDirectory() as temporary:
             path=Path(temporary).resolve()/'report.json'
-            self.module.write_report({'run_id':'fixture','phase':'verified','snapshot_id':'a'*64,'secrets':'do-not-copy'}, [{'service':'n8n','checks':{},'limitations':['baseline_unavailable']}],path)
+            self.module.write_report({'run_id':'fixture','phase':'verified','snapshot_id':'a'*64,'secrets':'do-not-copy'}, [{'service':'auth','checks':{},'limitations':['baseline_unavailable']}],path)
             self.assertNotIn('do-not-copy',path.read_text())
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
 
@@ -155,13 +134,28 @@ class IntegrationGate(unittest.TestCase):
         self.assertIn('sudo env "HOMELAB_RECOVERY_INTEGRATION=1"', workflow)
         self.assertIn('"HOMELAB_RECOVERY_FIXTURE_ROOT=$RUNNER_TEMP/recovery-fixtures"', workflow)
 
-    def test_ci_rejects_zero_tests_or_dependency_skips(self):
+    def test_ci_requires_every_discovered_case_to_pass(self):
         import run_recovery_integration as gate
+
         class Result:
-            testsRun=0
-            skipped=[]
-            def wasSuccessful(self):return True
-        with self.assertRaises(RuntimeError):gate.require_matrix(Result())
-        result=Result();result.testsRun=6;result.skipped=[('fixture','missing Docker')]
-        with self.assertRaises(RuntimeError):gate.require_matrix(result)
-        result.skipped=[];gate.require_matrix(result)
+            def __init__(self, ran, skipped=(), success=True):
+                self.testsRun = ran
+                self.skipped = skipped
+                self.success = success
+
+            def wasSuccessful(self):
+                return self.success
+
+        for count in (1, 4, 6):
+            with self.subTest(discovered=count):
+                gate.require_matrix(Result(count), count)
+
+        invalid_runs = (
+            ("empty", Result(0), 0),
+            ("incomplete", Result(3), 4),
+            ("skipped", Result(4, [("fixture", "missing Docker")]), 4),
+            ("failed", Result(4, success=False), 4),
+        )
+        for name, result, discovered in invalid_runs:
+            with self.subTest(name=name), self.assertRaises(RuntimeError):
+                gate.require_matrix(result, discovered)

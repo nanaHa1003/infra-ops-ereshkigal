@@ -1,6 +1,6 @@
 ---
-- name: Prepare n8n deployment
+- name: Prepare Windmill deployment
   ansible.builtin.import_tasks: prepare.yml
 
-- name: Start n8n deployment
+- name: Start Windmill deployment
   ansible.builtin.import_tasks: start.yml

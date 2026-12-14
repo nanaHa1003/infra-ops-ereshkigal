@@ -64,7 +64,6 @@ The host inventory is the authoritative allowlist. Configured source paths:
 | Service | Export / configuration |
 | --- | --- |
 | Authentik | `auth-postgresql-1`, persisted custom templates, Compose |
-| n8n | `n8n-n8n-postgres-1`, `/mnt/storage/n8n/data/config` including encryption key, Compose |
 | Immich | `immich_postgres`, database image/extension metadata, Compose |
 | WordPress | `wordpress-mariadb-1`, `wp-config.php`, themes/plugins, optional mu-plugins and `.htaccess`, Compose |
 | Mealie | `/mnt/storage/mealie/data/mealie.db`, custom prompts, Compose |
@@ -84,7 +83,7 @@ All required sources must succeed before upload. Missing optional sources are re
 
 Gopeed's task store and downloads are outside the automated backup scope during the NetBird rollout.
 
-Excluded from the database/configuration jobs: Immich original media/ML cache, WordPress uploads, Authentik media images, Mealie images/attachments, n8n external binary files/logs, Pinchflat downloads/metadata media, Redis/Valkey caches, raw PostgreSQL/MariaDB volumes, retired Aria2 and New-API, LANraragi and Home Assistant.
+Excluded from the database/configuration jobs: Immich original media/ML cache, WordPress uploads, Authentik media images, Mealie images/attachments, Pinchflat downloads/metadata media, Redis/Valkey caches, raw PostgreSQL/MariaDB volumes, retired Aria2 and New-API, LANraragi and Home Assistant.
 Database-only Immich restore cannot recover lost photos. The same limitation applies to other excluded attachments. The local `rustfs_files` job includes the selected service media described below; these media are not copied to B2.
 
 ## Initial deployment, one step at a time
@@ -151,14 +150,12 @@ Record commands, image versions, sample counts and duration without recording cr
 - PostgreSQL: use the database image/version from the manifest rather than the currently deployed version.
   Create a fresh scratch database and load `database.dump` with `pg_restore --exit-on-error --no-owner --no-acl` via stdin.
   Use matching extension libraries and preload settings for Immich; a generic postgres image is insufficient.
-  Query application tables and compare representative counts, including n8n workflows/credentials, against the source baseline.
+  Query application tables and compare representative counts against the source baseline.
   Ownership is intentionally absent from dumps: in real recovery import as the restored application owner, or explicitly assign grants afterward.
 - MariaDB: create a scratch server using the recorded image/version, import `database.sql` with the MariaDB client and abort on SQL errors.
   Recreate referenced routine/view/event DEFINER accounts or map definers only in the scratch copy if required; preserve the original dump.
   Verify WordPress tables and representative row counts. Production DB credentials/grants come from off-host Vault, not system tables in this dump.
 - SQLite: run `PRAGMA integrity_check` against each restored `database.sqlite`; expect one `ok` result. Query representative recipe/source records.
-- n8n encryption: retain the restored `.n8n/config` paired with its DB export. A matching key file's presence alone does not prove credential decryption.
-  Verify decryption in an isolated, version-matched n8n process with no production networking and workflows inactive; do not emit credential plaintext into logs.
 - Restore file owners/modes and SELinux labels on a real recovery using the intended application roles. Export files are deliberately root-only, rather than original application permissions.
 
 Run these checks against the selected production snapshot; synthetic test data cannot establish production recoverability.
@@ -215,11 +212,11 @@ monitoring delivery. It is not proof of application-level recovery.
 
 `rustfs_db` repeats the common DB/config export independently. `rustfs_files`
 exports its own DBs and archives complete Immich media, WordPress HTML/uploads,
-Authentik media, Mealie attachments, n8n persistent binary data and Pinchflat
-config/downloads. Large roots are read directly; only DB exports/small settings
+Authentik media, Mealie attachments, File Browser Quantum personal files, and
+Pinchflat config/downloads. Large roots are read directly; only DB exports/small settings
 enter staging. Live SQLite DB/WAL/SHM/journal files are excluded from direct
-parent trees in favor of the online SQLite export. n8n encryption config and
-Pinchflat extras stay in their existing small staged sources. Historical Aria2
+parent trees in favor of the online SQLite export. Pinchflat extras stay in a
+small staged source. Historical Aria2
 snapshots remain readable. LANraragi and other unmanaged services are excluded.
 
 A full backup is not an atomic database/media snapshot. A detected source

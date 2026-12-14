@@ -122,7 +122,6 @@ class RecoveryAnsible(unittest.TestCase):
         memberships = {
             'auth': {'postgresql': {'data'},
                      'authentik-server': {'backend', 'data'}, 'authentik-worker': {'socket_net', 'data'}},
-            'n8n': {'n8n-postgres': {'data'}, 'n8n': {'backend', 'data'}},
             'wordpress': {'mariadb': {'data'}, 'wordpress': {'backend', 'data'}},
         }
         for service, image_variables in IMAGE_VARIABLES.items():

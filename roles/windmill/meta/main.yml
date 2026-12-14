@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: nanaha1003
+  description: Deploy Windmill Community Edition with a dedicated PostgreSQL cluster.
+  license: MIT
+  min_ansible_version: "2.22"
+dependencies: []

@@ -60,9 +60,9 @@
         - pinchflat/docker-compose.yml
         - immich/docker-compose.yml
         - mealie/docker-compose.yml
-        - n8n/docker-compose.yml
 
         - filebrowser/docker-compose.yml
+        - windmill/docker-compose.yml
 
     # --- Content correctness checks ---
 
@@ -86,19 +86,6 @@
       ansible.builtin.assert:
         that: mealie_model.rc == 0
         fail_msg: "mealie compose is missing OPENAI_MODEL env var"
-
-    - name: Read rendered n8n Compose
-      ansible.builtin.slurp:
-        src: "{{ stack_root }}/n8n/docker-compose.yml"
-      register: n8n_compose
-      no_log: true
-
-    - name: Verify n8n uses the configured image
-      ansible.builtin.assert:
-        that: rendered_n8n.services.n8n.image == (n8n_image | default(n8n_defaults.n8n_image))
-      vars:
-        rendered_n8n: "{{ n8n_compose.content | b64decode | from_yaml }}"
-        n8n_defaults: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../roles/n8n/defaults/main.yml') | from_yaml }}"
 
     - name: Verify Authentik worker mounts Docker socket directly
       ansible.builtin.command:

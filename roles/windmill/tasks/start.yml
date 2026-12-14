@@ -1,0 +1,18 @@
+---
+- name: Ensure the Windmill proxy network exists
+  community.docker.docker_network:
+    name: windmill_proxy
+    state: present
+    appends: true
+    force: false
+  tags: [molecule-notest]
+
+- name: Start or update Windmill
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/windmill"
+    state: present
+    pull: "{{ 'always' if pull_images | default(false) | bool else 'missing' }}"
+    recreate: "{{ 'always' if windmill_force_restart | bool else 'auto' }}"
+    wait: true
+    wait_timeout: 300
+  tags: [molecule-notest]

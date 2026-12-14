@@ -1,8 +1,9 @@
 # Parallel Caddy domains
 
 `domain` remains `ereshkigal.dedyn.io` for application configuration and deSEC
-DDNS. `proxy_public_domain: ereshkigal.cc` enables seven additional Caddy sites:
-auth, www (Homepage), blog, cook, tube, photo and auto. The apex is not served.
+DDNS. `proxy_public_domain: ereshkigal.cc` enables additional Caddy sites for
+auth, www (Homepage), blog, cook, tube, and photo. The public name `auto.ereshkigal.cc`
+returns HTTP 503 during the automation service transition. The apex is not served.
 Removing this variable disables the new sites while retaining all legacy routes.
 
 Legacy sites keep their deSEC DNS-01 issuer. New sites use Cloudflare DNS-01
@@ -24,7 +25,7 @@ Review the static CIDR list against Cloudflare's official IPv4/IPv6 lists when
 maintaining this configuration.
 
 The additional sites are aliases; application URLs are configured separately. Existing OIDC issuers and
-callbacks, WordPress canonical URL, n8n webhook URL, and Mealie BASE_URL retain
+callbacks, the WordPress canonical URL, and Mealie BASE_URL retain
 their old values. Applications may redirect back to the old domain. Homepage's
 new hostname uses the same Authentik protection, but its Authentik provider may
 need adjustment before the new hostname works end-to-end. Immich retains its

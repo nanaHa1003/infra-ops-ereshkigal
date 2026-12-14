@@ -59,11 +59,6 @@ photo.{{ domain }} {
     reverse_proxy http://immich-server:2283
 }
 
-auto.{{ domain }} {
-    import desec_tls
-    reverse_proxy http://n8n:5678
-}
-
 {% if proxy_public_domain | default('') %}
 # Parallel public aliases use Cloudflare DNS-01; no inbound ACME port is needed.
 (public_tls) {
@@ -129,7 +124,16 @@ blog.{{ proxy_public_domain }} {
     file_server
 }
 
-{% for prefix, upstream in [('cook', 'mealie:9000'), ('tube', 'pinchflat:8945'), ('photo', 'immich-server:2283'), ('auto', 'n8n:5678')] %}
+{% if 'windmill' in (enabled_services | default([])) %}
+auto.{{ proxy_public_domain }} {
+    import public_tls
+    reverse_proxy http://windmill-server:8000 {
+        header_up X-Forwarded-For {client_ip}
+    }
+}
+{% endif %}
+
+{% for prefix, upstream in [('cook', 'mealie:9000'), ('tube', 'pinchflat:8945'), ('photo', 'immich-server:2283')] %}
 {{ prefix }}.{{ proxy_public_domain }} {
     import public_tls
     reverse_proxy http://{{ upstream }} {

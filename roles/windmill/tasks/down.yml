@@ -1,0 +1,12 @@
+---
+- name: Check if the Windmill stack exists before stopping
+  ansible.builtin.stat:
+    path: "{{ stack_root }}/windmill/docker-compose.yml"
+  register: windmill_compose_file
+
+- name: Shut down Windmill stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_root }}/windmill"
+    state: absent
+    remove_volumes: false
+  when: windmill_compose_file.stat.exists

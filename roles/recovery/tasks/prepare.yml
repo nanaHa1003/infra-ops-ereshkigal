@@ -96,14 +96,6 @@
   vars:
     filebrowser_image: '{{ recovery_pinned_plan.image_variables.filebrowser_image }}'
   when: "'filebrowser' in recover_services"
-- name: Prepare pinned n8n files
-  ansible.builtin.include_role:
-    name: n8n
-    tasks_from: prepare.yml
-  vars:
-    n8n_image: '{{ recovery_pinned_plan.image_variables.n8n_image }}'
-    n8n_postgres_image: '{{ recovery_pinned_plan.image_variables.n8n_postgres_image }}'
-  when: '''n8n'' in recover_services'
 - name: Prepare pinned aria2 files
   ansible.builtin.include_role:
     name: aria2

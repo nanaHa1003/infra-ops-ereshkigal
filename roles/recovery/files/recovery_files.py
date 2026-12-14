@@ -204,9 +204,6 @@ def install_artifacts(mappings: list, scratch: Path, state: dict) -> list:
 SECRET_FIELDS = {
     "auth": [("auth-compose", "postgresql", "POSTGRES_PASSWORD", "authentik", "pgpass"),
              ("auth-compose", "authentik-server", "AUTHENTIK_SECRET_KEY", "authentik", "secret_key")],
-    "n8n": [("n8n-compose", "n8n-postgres", "POSTGRES_PASSWORD", "n8n", "postgres_password"),
-            ("n8n-compose", "n8n-postgres", "POSTGRES_USER", "n8n", "postgres_user"),
-            ("n8n-compose", "n8n-postgres", "POSTGRES_DB", "n8n", "postgres_db")],
     "wordpress": [("wordpress-compose", "mariadb", "MYSQL_PASSWORD", "wordpress", "mysql_password"),
                   ("wordpress-compose", "mariadb", "MYSQL_USER", "wordpress", "mysql_user"),
                   ("wordpress-compose", "mariadb", "MYSQL_DATABASE", "wordpress", "mysql_database")],
