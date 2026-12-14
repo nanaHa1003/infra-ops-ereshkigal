@@ -1,4 +1,4 @@
 ---
-windmill_image: "ghcr.io/windmill-labs/windmill:1.907.0"
+windmill_image: "ghcr.io/windmill-labs/windmill:1.908.1"
 windmill_postgres_image: "postgres:18-alpine"
 windmill_force_restart: "{{ force_restart | default(false) | bool }}"
