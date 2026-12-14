@@ -92,6 +92,7 @@ def sqlite_export(source, destination):
 
 PG_PREFIX = 'export PGPASSWORD="$POSTGRES_PASSWORD"; '
 PG_DUMP = PG_PREFIX + 'exec pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --no-owner --no-acl'
+PG_CLUSTER_DUMP = PG_PREFIX + 'exec pg_dumpall --username="$POSTGRES_USER" --database="$POSTGRES_DB" --clean --if-exists'
 PG_METADATA = PG_PREFIX + '''exec psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --command="SELECT json_build_object('version',version(),'database',current_database(),'role',current_user,'preload_libraries',current_setting('shared_preload_libraries'),'extensions',(SELECT json_agg(json_build_object('name',extname,'version',extversion)) FROM pg_extension))"'''
 MYSQL_PREFIX = 'export MYSQL_PWD="$MYSQL_PASSWORD"; '
 MYSQL_ENGINES = MYSQL_PREFIX + '''exec mariadb --user="$MYSQL_USER" --database="$MYSQL_DATABASE" --batch --skip-column-names --execute="SELECT DISTINCT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'"'''
@@ -110,6 +111,11 @@ def database_export(source, destination):
             command(prefix + ["sh", "-c", PG_DUMP], output=output)
         with target.open("rb") as archive:
             command(["docker", "exec", "-i", container, "pg_restore", "--list"], input_file=archive)
+    elif source["kind"] == "postgres_cluster":
+        metadata = json.loads(command(prefix + ["sh", "-c", PG_METADATA]))
+        target = destination / "cluster.sql"
+        with target.open("wb") as output:
+            command(prefix + ["sh", "-c", PG_CLUSTER_DUMP], output=output)
     else:
         engines = command(prefix + ["sh", "-c", MYSQL_ENGINES]).decode().split()
         if any(engine.upper() != "INNODB" for engine in engines):
@@ -148,7 +154,7 @@ def prepare_sources(sources, destination):
             continue
         target = destination / identifier
         target.mkdir(mode=0o700)
-        if kind in ("postgres", "mariadb"):
+        if kind in ("postgres", "postgres_cluster", "mariadb"):
             metadata[identifier] = database_export(source, target)
             continue
         path = checked_path(source["path"])

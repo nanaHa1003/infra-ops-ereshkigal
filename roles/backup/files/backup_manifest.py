@@ -76,7 +76,7 @@ def build_manifest(stage: Path, config: dict, exports: dict) -> dict:
             record["artifacts"] = [artifact_record(path, stage) for path in [root, *sorted(root.rglob("*"))]]
         if source["kind"] == "sqlite" and not exported.get("optional_absent"):
             record["verification"] = {"baseline": sqlite_baseline(root / "database.sqlite"), "status": "captured_from_export"}
-        elif source["kind"] in ("postgres", "mariadb"):
+        elif source["kind"] in ("postgres", "postgres_cluster", "mariadb"):
             record["verification"] = {"baseline": None, "status": "unavailable"}
             limitations.append("baseline_unavailable:" + identifier)
         elif exported.get("capture") == "direct":

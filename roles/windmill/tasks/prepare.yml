@@ -1,0 +1,33 @@
+---
+- name: Require a Windmill PostgreSQL password
+  ansible.builtin.assert:
+    that:
+      - vault_secrets.windmill.postgres_password | default('') | length >= 8
+    fail_msg: Set vault_secrets.windmill.postgres_password to a random password of at least 8 characters.
+    quiet: true
+
+- name: Create Windmill stack directory
+  ansible.builtin.file:
+    path: "{{ stack_root }}/windmill"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create Windmill PostgreSQL storage
+  ansible.builtin.file:
+    path: "{{ storage_root }}/windmill/postgres"
+    state: directory
+    owner: '70'
+    group: '70'
+    mode: '0700'
+
+- name: Deploy Windmill Compose
+  ansible.builtin.template:
+    src: windmill.yml.j2
+    dest: "{{ stack_root }}/windmill/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0600'
+  diff: false
+  no_log: true

@@ -26,7 +26,7 @@ class RealDatabaseRecovery(unittest.TestCase):
         base.mkdir(mode=0o700)
         source_name = 'recovery-source-' + run
         network = 'none'
-        if service in ('auth', 'n8n', 'wordpress'):
+        if service in ('auth', 'wordpress'):
             network = 'recovery-data-' + run
             _docker(['network', 'create', '--internal', network])
             self.addCleanup(_docker, ['network', 'rm', network])
@@ -77,14 +77,12 @@ class RealDatabaseRecovery(unittest.TestCase):
             artifact = scratch / 'database' / ('database.' + suffix); artifact.write_bytes(dump)
             model = {'selection': {'tree_root': '/'}, 'services': [service], 'sources': {'database': {'kind': kind, **metadata, 'artifacts': [{'relative_path': 'database/' + artifact.name, 'entry_type': 'file', 'size': len(dump), 'sha256': None}]}}}
             from recovery_databases import DB_IMAGES
-            target = {'storage_root': str(base/'storage'), 'stack_root': str(base/'stack'), 'storage_mount': '/', 'scratch_root': str(scratch), 'services': [service], 'run_id': run, 'registry': {service: {'sources': {'database': {'kind': kind, 'target': 'db', 'layout': 'database', 'owner': 0, 'group': 0, 'mode': '0700'}}}}, 'image_variables': {DB_IMAGES[service]: image}, 'secrets': {'authentik': {'pgpass': 'fake-app'}, 'n8n': {'postgres_user': 'app', 'postgres_db': 'appdb', 'postgres_password': 'fake-app'}, 'immich': {'db_username': 'app', 'db_database_name': 'appdb', 'db_password': 'fake-app'}, 'wordpress': {'mysql_user': 'app', 'mysql_database': 'appdb', 'mysql_password': 'fake-app'}}}
+            target = {'storage_root': str(base/'storage'), 'stack_root': str(base/'stack'), 'storage_mount': '/', 'scratch_root': str(scratch), 'services': [service], 'run_id': run, 'registry': {service: {'sources': {'database': {'kind': kind, 'target': 'db', 'layout': 'database', 'owner': 0, 'group': 0, 'mode': '0700'}}}}, 'image_variables': {DB_IMAGES[service]: image}, 'secrets': {'authentik': {'pgpass': 'fake-app'}, 'immich': {'db_username': 'app', 'db_database_name': 'appdb', 'db_password': 'fake-app'}, 'wordpress': {'mysql_user': 'app', 'mysql_database': 'appdb', 'mysql_password': 'fake-app'}}}
             result = restore_database(service, model, target, state)
             self.assertEqual(result['status'], 'passed')
-            if service != 'n8n':
-                # These fixtures use generic tables. The separate n8n case exercises its actual credential schema.
-                verification = verify_service(service, model, target, state)
-                self.assertTrue(verification['checks']['database_readable'])
-                self.assertEqual(verification['checks']['counts']['status'], 'baseline_unavailable')
+            verification = verify_service(service, model, target, state)
+            self.assertTrue(verification['checks']['database_readable'])
+            self.assertEqual(verification['checks']['counts']['status'], 'baseline_unavailable')
             inspection=json.loads(_docker(['inspect','--format','{"host":{{json .HostConfig}},"mounts":{{json .Mounts}},"run":{{json (index .Config.Labels "homelab.recovery.run")}}}',state['databases'][service]['name']]))
             self.assertFalse(inspection['host'].get('Privileged'))
             self.assertFalse(inspection['host'].get('PortBindings'))
@@ -150,8 +148,7 @@ class RealDatabaseRecovery(unittest.TestCase):
                 for name in state.get('owned_containers', []): _docker(['rm', '-f', '-v', name])
                 for name in state.get('owned_networks', []): _docker(['network', 'rm', name])
 
-    def test_postgres16(self): self.roundtrip('n8n', 'postgres:16.10-alpine', '16')
-    def test_postgres18(self): self.roundtrip('n8n', 'postgres:18.0-alpine', '18')
+    def test_authentik_postgres16(self): self.roundtrip('auth', 'postgres:16.10-alpine', '16')
     def test_authentik_postgres18(self): self.roundtrip('auth', 'postgres:18.0-alpine', '18')
     def test_immich_extensions(self): self.roundtrip('immich', 'ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0', '14', True)
     def test_mariadb_routines_and_definers(self):

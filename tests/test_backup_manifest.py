@@ -38,12 +38,12 @@ class BackupManifest(unittest.TestCase):
         self.assertNotIn("never-copy-this-secret", json.dumps(manifest))
 
     def test_manifest_tracks_all_service_images_not_only_database(self):
-        self.config["jobs"]["database"]["service_projects"] = {"n8n": "n8n"}
+        self.config["jobs"]["database"]["service_projects"] = {"authentik": "authentik"}
         images = [{"image": "postgres:18-alpine", "registry_digests": ["postgres@sha256:" + "a" * 64], "architecture": "amd64"},
-                  {"image": "n8n:test", "registry_digests": ["n8n@sha256:" + "b" * 64], "architecture": "amd64"}]
+                  {"image": "authentik:test", "registry_digests": ["authentik@sha256:" + "b" * 64], "architecture": "amd64"}]
         with patch.object(self.module, "capture_project_images", return_value=images):
             manifest = self.module.build_manifest(self.stage, self.config, {"config": {"kind": "files"}})
-        self.assertEqual([item["image"] for item in manifest["images"]["n8n"]], ["postgres:18-alpine", "n8n:test"])
+        self.assertEqual([item["image"] for item in manifest["images"]["authentik"]], ["postgres:18-alpine", "authentik:test"])
 
     def test_missing_registry_digest_is_reported_not_replaced_by_latest(self):
         self.config["jobs"]["database"]["service_projects"] = {"proxy": "proxy"}

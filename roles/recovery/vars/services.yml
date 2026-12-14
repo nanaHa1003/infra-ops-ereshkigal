@@ -293,42 +293,6 @@ recovery_service_registry:
         layout: reference
         required: true
     storage_prefix: filebrowser
-  n8n:
-    sources:
-      n8n-db:
-        kind: postgres
-        target: n8n/postgres
-        layout: database
-        owner: 1000
-        group: 1000
-        mode: '0600'
-        required: true
-      n8n-key:
-        kind: files
-        target: n8n/data/config
-        layout: file
-        owner: 1000
-        group: 1000
-        mode: '0600'
-        required: true
-      n8n-compose:
-        kind: files
-        layout: reference
-        required: true
-      n8n-data:
-        kind: files
-        target: n8n/data
-        layout: directory
-        owner: 1000
-        group: 1000
-        mode: '0600'
-        required: false
-    storage_prefix: n8n
-    # Logical table names used only by explicit historical count baselines.
-    verification:
-      tables:
-        workflows: workflow_entity
-        credentials: credentials_entity
   aria2:
     sources:
       aria2-config:

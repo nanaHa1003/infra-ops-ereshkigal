@@ -4,7 +4,7 @@ import re
 
 from backup_common import BackupError, safe_id
 
-KINDS = {"postgres", "mariadb", "sqlite", "files", "aria2_session"}
+KINDS = {"postgres", "postgres_cluster", "mariadb", "sqlite", "files", "aria2_session"}
 
 
 def relative_artifact(value):

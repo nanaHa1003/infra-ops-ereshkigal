@@ -19,6 +19,10 @@ services:
 {% if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) %}
       filebrowser_proxy: {}
 {% endif %}
+{% if 'windmill' in (enabled_services | default([])) %}
+      windmill_proxy:
+        aliases: [caddy]
+{% endif %}
     ports:
       - "80:80"
       - "443:443"
@@ -41,5 +45,10 @@ networks:
 {% if 'filebrowser' in (enabled_services | default([])) or 'filebrowser' in (recover_services | default([])) %}
   filebrowser_proxy:
     name: filebrowser_proxy
+    external: true
+{% endif %}
+{% if 'windmill' in (enabled_services | default([])) %}
+  windmill_proxy:
+    name: windmill_proxy
     external: true
 {% endif %}

@@ -23,10 +23,12 @@ class LocalConfiguration(unittest.TestCase):
         self.assertEqual(sources['immich-media']['path'],'/mnt/storage/immich/library')
         self.assertEqual(sources['wordpress-html']['capture'],'direct')
         self.assertEqual(sources['pinchflat-downloads']['capture'],'direct')
-        self.assertIn('n8n-key',sources);self.assertIn('mealie-db',sources)
+        self.assertIn('mealie-db',sources)
         self.assertIn('mealie.db-wal',sources['mealie-data']['exclude'])
         for job in cfg['jobs'].values():
             self.assertFalse(any(s['kind']=='aria2_session' or '/aria2/downloads' in s.get('path','') for s in job['sources']))
+            self.assertNotIn("n8n", job.get("service_projects", {}))
+            self.assertFalse(any(source["id"].startswith("n8n-") for source in job["sources"]))
 
     def test_per_job_template_does_not_include_other_credentials(self):
         self.config();env=Environment(undefined=StrictUndefined)

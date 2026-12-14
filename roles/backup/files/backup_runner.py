@@ -47,7 +47,7 @@ def validate_config(config):
             seen.add(identifier)
             if source.get("capture", "staged") not in ("staged", "direct") or (source.get("capture") == "direct" and source["kind"] != "files"):
                 raise BackupError("invalid source capture")
-            if source["kind"] in ("postgres", "mariadb"):
+            if source["kind"] in ("postgres", "postgres_cluster", "mariadb"):
                 safe_id(source["container"])
             elif source["kind"] in ("files", "sqlite", "aria2_session"):
                 checked_path(source["path"])

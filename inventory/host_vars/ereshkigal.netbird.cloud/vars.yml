@@ -25,6 +25,10 @@ backup_repositories:
   database:
     url: "s3:https://s3.us-west-004.backblazeb2.com/homelab-db-snapshots/ereshkigal"
 
+# Enable after the Windmill PostgreSQL cluster has been started.
+backup_windmill_sources:
+  - {id: windmill-cluster, kind: postgres_cluster, container: windmill-db-1}
+
 backup_jobs:
   database:
     repository: database
@@ -36,17 +40,14 @@ backup_jobs:
       immich: immich
       mealie: mealie
       homepage: homepage
-      n8n: n8n
       filebrowser: filebrowser
     sources: &backup_database_sources
       - {id: authentik-db, kind: postgres, container: auth-postgresql-1}
-      - {id: n8n-db, kind: postgres, container: n8n-n8n-postgres-1}
       - {id: immich-db, kind: postgres, container: immich_postgres}
       - {id: wordpress-db, kind: mariadb, container: wordpress-mariadb-1}
       - {id: mealie-db, kind: sqlite, path: "{{ storage_root }}/mealie/data/mealie.db"}
       - {id: filebrowser-db, kind: sqlite, path: "{{ storage_root }}/filebrowser/data/database.sqlite", optional: true}
       - {id: pinchflat-db, kind: sqlite, path: "{{ storage_root }}/pinchflat/config/db/pinchflat.db"}
-      - {id: n8n-key, kind: files, path: "{{ storage_root }}/n8n/data/config"}
       - {id: homepage-config, kind: files, path: "{{ storage_root }}/homepage/config"}
       - {id: authentik-templates, kind: files, path: "{{ storage_root }}/authentik/templates"}
       - {id: mealie-prompts, kind: files, path: "{{ storage_root }}/mealie/prompts"}
@@ -69,7 +70,6 @@ backup_jobs:
       - {id: mealie-compose, kind: files, path: "{{ stack_root }}/mealie/docker-compose.yml"}
       - {id: homepage-compose, kind: files, path: "{{ stack_root }}/homepage/docker-compose.yml"}
       - {id: filebrowser-compose, kind: files, path: "{{ stack_root }}/filebrowser/docker-compose.yml", optional: true}
-      - {id: n8n-compose, kind: files, path: "{{ stack_root }}/n8n/docker-compose.yml"}
       - {id: cloudflare-ddns-compose, kind: files, path: "{{ stack_root }}/cloudflare-ddns/docker-compose.yml"}
 
   rustfs_db:
@@ -103,11 +103,6 @@ backup_jobs:
         capture: direct
         path: "{{ storage_root }}/mealie/data"
         exclude: [mealie.db, mealie.db-wal, mealie.db-shm, mealie.db-journal, mealie.log, mealie.log.*, logs, cache]
-      - id: n8n-data
-        kind: files
-        capture: direct
-        path: "{{ storage_root }}/n8n/data"
-        exclude: [config, database.sqlite, database.sqlite-wal, database.sqlite-shm, database.sqlite-journal, "n8nEventLog*.log", logs, cache]
       - id: pinchflat-config
         kind: files
         capture: direct

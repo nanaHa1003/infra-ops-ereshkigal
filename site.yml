@@ -9,7 +9,7 @@
         that:
           - enabled_services is sequence
           - enabled_services is not string
-          - enabled_services | difference(['proxy', 'auth', 'wordpress', 'pinchflat', 'immich', 'mealie', 'homepage', 'n8n', 'gopeed', 'filebrowser', 'cloudflare_ddns']) | length == 0
+          - enabled_services | difference(['proxy', 'auth', 'wordpress', 'pinchflat', 'immich', 'mealie', 'homepage', 'gopeed', 'filebrowser', 'windmill', 'cloudflare_ddns']) | length == 0
         fail_msg: "enabled_services must be a list of supported role names."
       tags: [always]
 
@@ -17,12 +17,12 @@
       ansible.builtin.assert:
         that:
           - "'proxy' in enabled_services or enabled_services | length == 0"
-          - "'auth' in enabled_services or enabled_services | intersect(['mealie', 'homepage', 'gopeed', 'filebrowser']) | length == 0"
-          - "enabled_services | intersect(['gopeed', 'filebrowser']) | length == 0 or proxy_public_domain | default('') | trim | length > 0"
+          - "'auth' in enabled_services or enabled_services | intersect(['mealie', 'homepage', 'gopeed', 'filebrowser', 'windmill']) | length == 0"
+          - "enabled_services | intersect(['gopeed', 'filebrowser', 'windmill']) | length == 0 or proxy_public_domain | default('') | trim | length > 0"
           - "'filebrowser' not in enabled_services or 'gopeed' in enabled_services"
         fail_msg: >-
-          Enable proxy for web services and auth for Mealie, Homepage, Gopeed, and File Browser Quantum.
-          Set proxy_public_domain for Gopeed and File Browser Quantum, and enable Gopeed with File Browser Quantum.
+          Enable proxy for web services and auth for Mealie, Homepage, Gopeed, File Browser Quantum, and Windmill.
+          Set proxy_public_domain for Gopeed, File Browser Quantum, and Windmill, and enable Gopeed with File Browser Quantum.
       tags: [always]
 
   roles:
@@ -62,12 +62,12 @@
     - role: homepage
       when: "'homepage' in enabled_services"
       tags: [homepage]
-    - role: n8n
-      when: "'n8n' in enabled_services"
-      tags: [n8n]
     - role: gopeed
       when: "'gopeed' in enabled_services"
       tags: [gopeed]
     - role: filebrowser
       when: "'filebrowser' in enabled_services"
       tags: [filebrowser]
+    - role: windmill
+      when: "'windmill' in enabled_services"
+      tags: [windmill]

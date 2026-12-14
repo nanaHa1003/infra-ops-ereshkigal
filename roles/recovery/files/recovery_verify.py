@@ -41,56 +41,6 @@ def validate_caddy(image, path):
     _docker(['run','--rm','--network','none','--read-only','--volume',str(checked_path(path))+':/etc/caddy/Caddyfile:ro,Z',image,'caddy','validate','--config','/etc/caddy/Caddyfile','--adapter','caddyfile'], timeout=120)
 
 
-# CLI output is deliberately discarded. Decrypted content only exists in tmpfs.
-N8N_SCRIPT = r'''
-const fs=require('fs'), cp=require('child_process');
-try {
- const cfg=JSON.parse(fs.readFileSync('/run/recovery/config','utf8'));
- if(!cfg.encryptionKey) process.exit(2);
- process.env.N8N_ENCRYPTION_KEY=cfg.encryptionKey;
- const p=cp.spawnSync('n8n',['export:credentials','--all','--decrypted','--output=/tmp/recovery/credentials.json'],{stdio:'ignore',env:process.env,timeout:120000});
- if(p.status!==0) process.exit(3);
- const rows=JSON.parse(fs.readFileSync('/tmp/recovery/credentials.json','utf8'));
- if(!Array.isArray(rows)||rows.some(x=>!x.id||!x.type||!x.data||typeof x.data!=='object')) process.exit(4);
- fs.unlinkSync('/tmp/recovery/credentials.json');
- process.stdout.write(JSON.stringify({count:rows.length}));
-} catch(e) {process.exit(5);}
-'''
-
-
-def check_n8n_cli(options):
-    expected = options['expected_count']
-    if expected == 0: return {'status':'not_applicable','count':0}
-    args = ['run','--rm','--name',options['name'],'--label','homelab.recovery.run='+options.get('run_id','fixture'), '--network',options['network'], '--read-only',
-        '--security-opt','no-new-privileges', '--tmpfs','/tmp:rw,noexec,nosuid,mode=1777', '--tmpfs','/home/node/.n8n:rw,noexec,nosuid,mode=1777',
-        '--volume',str(checked_path(options['config_file']))+':/run/recovery/config:ro,Z']
-    env = {'DB_TYPE':'postgresdb','DB_POSTGRESDB_HOST':options['database_host'], 'DB_POSTGRESDB_DATABASE':options['database'], 'DB_POSTGRESDB_USER':options['app_user'], 'DB_POSTGRESDB_PASSWORD':options['app_password'],
-        'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_RUNNERS_ENABLED':'false','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'false'}
-    for key in env: args += ['--env',key]
-    # Directory is on tmpfs and contains no persisted exports.
-    args += ['--entrypoint','sh',options['image'],'-c','mkdir -p /tmp/recovery; exec node -e "$1"','sh',N8N_SCRIPT]
-    try:
-        result=json.loads(_docker(args,env=env,timeout=180))
-        if result != {'count':expected}: raise BackupError('credential count mismatch')
-    except Exception as error: raise BackupError('n8n credential decryption failed') from error
-    return {'status':'passed','count':expected}
-
-
-def verify_n8n_credentials(spec, target, state):
-    runtime = state['databases']['n8n']
-    # The export CLI reports an error when the credential store is empty.
-    count = int(pg_sql(runtime,'SELECT count(*) FROM credentials_entity;',runtime['database']))
-    options = {**spec, 'image':target['image_variables']['n8n_image'], 'database_host':runtime['name'], 'name':'recovery-cli-'+state['run_id'], 'config_file':str(Path(target['storage_root'])/'n8n/data/config'), 'expected_count':count}
-    name=options['name']
-    if count and name not in state['owned_containers']:
-        state['owned_containers'].append(name)
-        from recovery_state import save_state
-        save_state(state)
-    result=check_n8n_cli(options)
-    if name in state['owned_containers']: state['owned_containers'].remove(name)
-    return result
-
-
 def verify_sqlite(spec, baseline):
     with closing(sqlite3.connect(Path(spec['target_file']).as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
         if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:
@@ -134,9 +84,6 @@ def verify_service(service, model, target, state):
             else:
                 checks['counts'] = run_check('database_count_verification_failed', verify_database_counts,
                                              spec, service, target, baseline, query)
-            if service == 'n8n':
-                checks['credential_decryption'] = run_check('n8n_credential_verification_failed',
-                                                            verify_n8n_credentials, spec, target, state)
         if checks.get('counts',{}).get('status')=='baseline_unavailable': limitations.append('snapshot_count_baseline_unavailable')
     else:
         limitations.append('configuration_only_verification')

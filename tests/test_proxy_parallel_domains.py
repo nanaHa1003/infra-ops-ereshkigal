@@ -17,16 +17,26 @@ class ParallelDomains(unittest.TestCase):
 
     def test_new_domain_keeps_old_routes_and_uses_separate_tls(self):
         config = self.render(proxy_public_domain='ereshkigal.cc')
-        for prefix in ('auth.', 'blog.', 'cook.', 'tube.', 'photo.', 'auto.'):
-            self.assertIn(prefix + 'ereshkigal.dedyn.io {', config)
-            self.assertIn(prefix + 'ereshkigal.cc {', config)
+        for prefix in ('auth.', 'blog.', 'cook.', 'tube.', 'photo.'):
+            for domain, tls in (('ereshkigal.dedyn.io', 'desec_tls'), ('ereshkigal.cc', 'public_tls')):
+                host = prefix + domain
+                site = config.split(f'{host} {{', 1)[1].split('\n}\n', 1)[0]
+                self.assertIn(f'import {tls}', site, host)
         self.assertNotIn('\nereshkigal.dedyn.io {', config)
         self.assertIn('www.ereshkigal.cc {', config)
         self.assertNotIn('\nereshkigal.cc {', config)
-        self.assertEqual(config.count('import desec_tls'), 6)
-        self.assertEqual(config.count('import public_tls'), 7)
         self.assertIn('dns cloudflare ' + 'A' * 40, config)
         self.assertNotIn('disable_tlsalpn_challenge', config)
+
+    def test_public_windmill_route_uses_its_own_authentication(self):
+        config = self.render(proxy_public_domain='ereshkigal.cc', enabled_services=['windmill'])
+        site = config.split('auto.ereshkigal.cc {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('import public_tls', site)
+        self.assertIn('reverse_proxy http://windmill-server:8000', site)
+        self.assertNotIn('forward_auth', site)
+        self.assertNotIn('respond', site)
+        self.assertNotIn('auto.ereshkigal.dedyn.io', config)
+        self.assertNotIn('auto.ereshkigal.cc', self.render(proxy_public_domain='ereshkigal.cc'))
 
     def test_unconfigured_public_domain_preserves_legacy_only(self):
         config = self.render(enabled_services=['gopeed'])

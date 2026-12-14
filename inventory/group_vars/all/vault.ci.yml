@@ -31,10 +31,8 @@ vault_secrets:
     oidc_client_secret: "ci-client-secret"
     oidc_user_group: "mealie-users"
     oidc_admin_group: "mealie-admins"
-  n8n:
-    postgres_user: "n8n"
-    postgres_db: "n8n"
-    postgres_password: "ci-n8n-pass"
+  windmill:
+    postgres_password: ci-windmill-password-not-secret
   filebrowser:
     oidc_client_id: ci-filebrowser-client
     oidc_client_secret: ci-filebrowser-secret

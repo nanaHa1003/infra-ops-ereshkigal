@@ -79,9 +79,8 @@ or Docker socket and use an internal network. They stop on completion or
 failure, preserving data. SQLite restoration rejects leftover WAL/SHM files.
 
 The protected target report is
-`/var/lib/homelab-recovery/runs/<run_id>/report.json`. Decrypted n8n credentials
-exist only in the CLI container's tmpfs; reports contain counts, not secrets or
-secret hashes. PostgreSQL and MariaDB verification queries the restored
+`/var/lib/homelab-recovery/runs/<run_id>/report.json`. Reports contain counts
+without secrets or secret hashes. PostgreSQL and MariaDB verification queries the restored
 database and compares row counts when a historical baseline is available.
 Without a baseline, the report records database readability and marks data
 verification as limited. SQLite checks integrity and compares available counts.

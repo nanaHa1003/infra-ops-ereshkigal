@@ -89,7 +89,7 @@ def normalize_manifest(raw: dict, selection: dict, legacy_profile: dict) -> dict
                 raise BackupError("legacy source requires an explicit kind")
             for key in ("version", "database", "role", "extensions", "preload_libraries", "definers", "verification"):
                 if key in definition: value[key] = definition[key]
-            suffix = {"postgres": "database.dump", "mariadb": "database.sql", "sqlite": "database.sqlite", "aria2_session": "aria2.session"}.get(kind)
+            suffix = {"postgres": "database.dump", "postgres_cluster": "cluster.sql", "mariadb": "database.sql", "sqlite": "database.sqlite", "aria2_session": "aria2.session"}.get(kind)
             entry_type = "file" if suffix else definition.get("entry_type", "directory")
             relative = identifier + "/" + suffix if suffix else definition.get("artifact", identifier)
             value.update(kind=kind, source_path=definition.get("source_path"), artifacts=[] if value.get("optional_absent") else [
