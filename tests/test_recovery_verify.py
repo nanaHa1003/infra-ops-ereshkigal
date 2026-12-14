@@ -134,13 +134,28 @@ class IntegrationGate(unittest.TestCase):
         self.assertIn('sudo env "HOMELAB_RECOVERY_INTEGRATION=1"', workflow)
         self.assertIn('"HOMELAB_RECOVERY_FIXTURE_ROOT=$RUNNER_TEMP/recovery-fixtures"', workflow)
 
-    def test_ci_rejects_zero_tests_or_dependency_skips(self):
+    def test_ci_requires_every_discovered_case_to_pass(self):
         import run_recovery_integration as gate
+
         class Result:
-            testsRun=0
-            skipped=[]
-            def wasSuccessful(self):return True
-        with self.assertRaises(RuntimeError):gate.require_matrix(Result())
-        result=Result();result.testsRun=6;result.skipped=[('fixture','missing Docker')]
-        with self.assertRaises(RuntimeError):gate.require_matrix(result)
-        result.skipped=[];gate.require_matrix(result)
+            def __init__(self, ran, skipped=(), success=True):
+                self.testsRun = ran
+                self.skipped = skipped
+                self.success = success
+
+            def wasSuccessful(self):
+                return self.success
+
+        for count in (1, 4, 6):
+            with self.subTest(discovered=count):
+                gate.require_matrix(Result(count), count)
+
+        invalid_runs = (
+            ("empty", Result(0), 0),
+            ("incomplete", Result(3), 4),
+            ("skipped", Result(4, [("fixture", "missing Docker")]), 4),
+            ("failed", Result(4, success=False), 4),
+        )
+        for name, result, discovered in invalid_runs:
+            with self.subTest(name=name), self.assertRaises(RuntimeError):
+                gate.require_matrix(result, discovered)
