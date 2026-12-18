@@ -1,7 +1,7 @@
 ---
 # Default variables for the auth role.
 
-auth_authentik_image: "ghcr.io/goauthentik/server:2026.11.0"
+auth_authentik_image: "ghcr.io/goauthentik/server:2026.11.1"
 auth_postgres_image: "postgres:18-alpine"
 
 # Upstream defaults. Narrow this to the actual proxy addresses per host.
