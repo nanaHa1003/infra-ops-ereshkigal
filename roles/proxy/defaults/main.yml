@@ -1,7 +1,7 @@
 ---
 # Default variables for the proxy role.
 
-proxy_caddy_image: "ghcr.io/nanaha1003/infra-ops-ereshkigal/caddy-dns:2.11.9@sha256:88255e90890c7085bac8483bbca6d3a9d526c8828750151ecd3846205568b916"
+proxy_caddy_image: "ghcr.io/nanaha1003/infra-ops-ereshkigal/caddy-dns:2.11.9@sha256:d01fca99318bd0c68855b58dd955cb3ca6d7bce2ee210c9ec922a228e5090d75"
 proxy_socket_proxy_image: "linuxserver/socket-proxy:latest"
 proxy_caddy_ipv4_address: ""
 
