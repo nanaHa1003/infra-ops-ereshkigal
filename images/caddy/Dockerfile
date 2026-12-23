@@ -5,7 +5,7 @@ ARG CADDY_VERSION=v2.11.9
 # renovate: datasource=github-tags depName=caddy-dns/cloudflare
 ARG CLOUDFLARE_VERSION=v0.2.4
 # renovate: datasource=github-tags depName=caddy-dns/desec
-ARG DESEC_VERSION=v1.1.0
+ARG DESEC_VERSION=v1.1.1
 ARG TARGETOS
 ARG TARGETARCH
 RUN GOOS="$TARGETOS" GOARCH="$TARGETARCH" CGO_ENABLED=0 xcaddy build "$CADDY_VERSION" \
