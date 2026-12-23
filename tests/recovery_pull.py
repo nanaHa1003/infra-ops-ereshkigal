@@ -2,7 +2,7 @@
 import time
 
 
-def pull_fixture_image(tag, docker, sleep=time.sleep, attempts=3):
+def pull_fixture_image(tag, docker, sleep=time.sleep, attempts=5):
     """Retry public registry pulls, which can fail transiently in CI."""
     for attempt in range(attempts):
         try:
