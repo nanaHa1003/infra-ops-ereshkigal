@@ -1,10 +1,10 @@
 ---
 # Default variables for the immich role.
 
-immich_server_image: "ghcr.io/immich-app/immich-server:v3.4.3"
+immich_server_image: "ghcr.io/immich-app/immich-server:v4.0.1"
 # CPU inference is the known-working configuration for the current host.
-immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
-immich_postgres_image: "ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5"
+immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:v4.0.1"
+immich_postgres_image: "ghcr.io/immich-app/postgres:19-vectorchord1.5.0-pgvector0.8.7"
 immich_postgres_data_path: "immich/postgres-pg18"
 immich_postgres_mount_path: "/var/lib/postgresql"
 immich_redis_image: "docker.io/valkey/valkey:9-alpine"
