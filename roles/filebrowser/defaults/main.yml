@@ -1,5 +1,5 @@
 ---
-filebrowser_image: "ghcr.io/gtsteffaniak/filebrowser:2.1.0-stable"
+filebrowser_image: "ghcr.io/gtsteffaniak/filebrowser:2.1.1-stable"
 filebrowser_oidc_issuer_url: "https://auth.{{ proxy_public_domain }}/application/o/filebrowser/"
 filebrowser_oidc_user_group: "HomeLab Apps"
 filebrowser_oidc_admin_group: homelab-app-admins
